@@ -1,0 +1,54 @@
+# La sentinelle : chaque matin, un rapport de santé du homelab à partir de Prometheus,
+# en lecture seule. Modèle : Claude Haiku 5.5.
+apiVersion: garnison.dev/v1
+kind: Secret
+metadata:
+  name: anthropic-key
+  description: "Clé de l'API Anthropic. Valeur : gsn secret create anthropic-key"
+spec:
+  source:
+    store: true
+---
+apiVersion: garnison.dev/v1
+kind: Tool
+metadata:
+  name: prometheus
+  description: Métriques du homelab, en lecture seule
+spec:
+  type: mcp
+  transport: http
+  url: http://mcp-prometheus:8000/mcp
+  allowedAgents:
+    selector: { team: homelab }
+---
+apiVersion: garnison.dev/v1
+kind: Agent
+metadata:
+  name: sentinelle
+  labels:
+    team: homelab
+    env: test
+  description: Rapport quotidien sur la santé du homelab
+spec:
+  model:
+    provider: anthropic
+    name: claude-haiku-5-5
+    secretRef: anthropic-key
+  prompt:
+    file: ./prompts/sentinelle.md
+  runtime:
+    cpu: "0.5"
+    memory: 256Mi
+    network: restricted
+  tools:
+    - ref: prometheus
+      actions: [query, query_range, alerts, targets]
+  limits:
+    maxTokensPerRun: 100000
+    timeout: 10m
+    maxToolCallsPerRun: 25
+  trigger:
+    schedule: "0 7 * * *"
+  checkpoint:
+    every: step
+    retain: 5

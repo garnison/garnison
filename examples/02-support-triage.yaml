@@ -1,0 +1,80 @@
+# L'exemple de la spécification produit : un agent Claude qui trie les tickets
+# Zendesk toutes les 10 minutes, avec approbation humaine avant tout message Slack.
+# Le Secret `anthropic-key` est défini dans 01-sentinelle-homelab.yaml.
+apiVersion: garnison.dev/v1
+kind: Secret
+metadata:
+  name: zendesk-token
+spec:
+  source:
+    file: ~/.config/garnison/zendesk-token
+---
+apiVersion: garnison.dev/v1
+kind: Secret
+metadata:
+  name: slack-token
+spec:
+  source:
+    env: SLACK_BOT_TOKEN
+---
+apiVersion: garnison.dev/v1
+kind: Tool
+metadata:
+  name: zendesk-mcp
+spec:
+  type: mcp
+  transport: http
+  url: http://zendesk-mcp:8080/mcp
+  secretRef: zendesk-token
+  allowedAgents:
+    selector: { team: support }
+---
+apiVersion: garnison.dev/v1
+kind: Tool
+metadata:
+  name: slack-mcp
+spec:
+  type: mcp
+  transport: http
+  url: http://slack-mcp:8080/mcp
+  secretRef: slack-token
+  allowedAgents:
+    selector: { team: support }
+---
+apiVersion: garnison.dev/v1
+kind: Agent
+metadata:
+  name: support-triage
+  labels:
+    team: support
+    env: prod
+spec:
+  model:
+    provider: anthropic        # anthropic | openai | ollama | vllm
+    name: claude-sonnet-5-5
+    secretRef: anthropic-key
+  prompt:
+    file: ./prompts/triage.md
+  runtime:
+    image: garnison/runtime-python:0.7
+    cpu: "0.5"
+    memory: 512Mi
+    network: restricted        # none | restricted | open
+  tools:
+    - ref: zendesk-mcp
+      actions: [read_ticket, add_tag]
+    - ref: slack-mcp
+      actions: [post_message]
+  limits:
+    maxTokensPerRun: 200000
+    maxCostPerDay: 5 EUR
+    timeout: 15m
+    maxToolCallsPerRun: 50
+  trigger:
+    schedule: "*/10 * * * *"
+  checkpoint:
+    every: tool_call           # tool_call | step | manual
+    retain: 10
+  approval:
+    required_for: [post_message]  # humain dans la boucle
+    timeout: 4h

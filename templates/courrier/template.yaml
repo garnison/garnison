@@ -1,0 +1,48 @@
+name: courrier
+title: "Courrier du matin"
+summary: "Trie ta boîte mail chaque matin et prépare des brouillons ; rien ne part sans ton accord, rien ne se supprime."
+category: "Communication"
+tags: ["mail", "approbation humaine", "planifié"]
+model: anthropic/claude-haiku-5-5
+requires:
+  secrets: [anthropic-key, mail-motdepasse]
+  notes:
+    - "Gmail : validation en deux étapes, puis un mot de passe d'application à mettre dans le secret `mail-motdepasse`."
+params:
+  - name: LANGUAGE
+    label: "Langue des réponses"
+    default: "English"
+  - name: MAIL_USER
+    label: "Adresse de la boîte"
+    default: "toi@gmail.com"
+    required: true
+  - name: IMAP_HOST
+    label: "Serveur IMAP"
+    default: "imap.gmail.com"
+  - name: SMTP_HOST
+    label: "Serveur SMTP"
+    default: "smtp.gmail.com"
+  - name: SMTP_PORT
+    label: "Port SMTP"
+    default: "465"
+  - name: SMTP_SECURITY
+    label: "Sécurité SMTP (ssl ou starttls)"
+    default: "ssl"
+# English version (dashboard and CLI in English)
+en:
+  title: Morning mail
+  summary: Sorts your mailbox every morning and drafts replies; nothing is sent without your approval, nothing is deleted.
+  category: Communication
+  tags:
+  - mail
+  - human approval
+  - scheduled
+  notes:
+  - 'Gmail: 2-step verification, then an app password to put in the `mail-motdepasse` secret.'
+  params:
+    LANGUAGE: Answer language
+    MAIL_USER: Mailbox address
+    IMAP_HOST: IMAP server
+    SMTP_HOST: SMTP server
+    SMTP_PORT: SMTP port
+    SMTP_SECURITY: SMTP security (ssl or starttls)

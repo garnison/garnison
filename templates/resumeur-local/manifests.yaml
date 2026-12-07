@@ -1,0 +1,22 @@
+apiVersion: garnison.dev/v1
+kind: Agent
+metadata:
+  name: resumeur-local
+  labels: { catalogue: "oui" }
+spec:
+  model:
+    provider: ollama
+    name: "{{ MODELE }}"
+    baseUrl: "{{ OLLAMA_URL }}"
+  prompt:
+    text: |
+      You faithfully summarize the texts you are given, in {{ LANGUAGE }}.
+      Format: 3 to 5 short bullets, then one "Key point: …" sentence.
+      Invent nothing: if the text is ambiguous, say so.
+  runtime:
+    network: restricted
+  limits:
+    timeout: 5m
+    maxTokensPerRun: 20000
+  checkpoint:
+    every: manual

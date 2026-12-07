@@ -1,0 +1,27 @@
+name: sentinelle-prometheus
+title: "Sentinelle Prometheus"
+summary: "Chaque matin, un point sur tes serveurs à partir de Prometheus : RAS ou ATTENTION, en 10 lignes."
+category: "Infrastructure"
+tags: ["infra", "lecture seule", "planifié"]
+model: anthropic/claude-haiku-5-5
+requires:
+  secrets: [anthropic-key]
+  notes:
+    - "Le serveur MCP Prometheus démarré : `COMPOSE_PROFILES=prometheus` et `PROMETHEUS_URL` dans `.env`, puis `./install.sh`."
+params:
+  - name: LANGUAGE
+    label: "Langue des réponses"
+    default: "English"
+# English version (dashboard and CLI in English)
+en:
+  title: Prometheus sentinel
+  summary: 'Every morning, a report on your servers from Prometheus: OK or WARNING, in 10 lines.'
+  category: Infrastructure
+  tags:
+  - infra
+  - read-only
+  - scheduled
+  notes:
+  - 'The Prometheus MCP server running: `COMPOSE_PROFILES=prometheus` and `PROMETHEUS_URL` in `.env`, then `./install.sh`.'
+  params:
+    LANGUAGE: Answer language

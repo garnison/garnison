@@ -1,0 +1,31 @@
+# Configuration partagée du monorepo (pas un paquet installable).
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["core/tests", "cli/tests", "runtime/tests"]
+addopts = "-q --import-mode=importlib"
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/gen_reference.py" = ["E501"]  # descriptions de la doc, une par ligne
+"cli/src/garnison_cli/mcp_server.py" = ["E501"]  # textes rendus au client MCP
+"core/src/garnison_core/chat.py" = ["E501"]
+"core/src/garnison_core/replay.py" = ["E501"]
+"core/src/garnison_core/ui.py" = ["E501"]
+"core/src/garnison_core/translate.py" = ["E501"]
+"core/src/garnison_core/gateway.py" = ["E501"]
+"core/src/garnison_core/model_switch.py" = ["E501"]
+"core/src/garnison_core/bench.py" = ["E501"]
+"core/src/garnison_core/status_page.py" = ["E501"]  # gabarit HTML de la page publique
+"core/src/garnison_core/models.py" = ["E501"]
+"core/src/garnison_core/templates.py" = ["E501"]
+"core/src/garnison_core/schedule.py" = ["E501"]
+"core/src/garnison_core/i18n.py" = ["E501"]
+"runtime/src/garnison_runtime/i18n.py" = ["E501"]
+"cli/src/garnison_cli/main.py" = ["E501"]
+"scripts/build_website.py" = ["E501"]  # gabarits HTML et exemples de commandes  # messages d'erreur et dictionnaires d'événements

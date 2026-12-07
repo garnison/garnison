@@ -1,0 +1,39 @@
+apiVersion: garnison.dev/v1
+kind: Tool
+metadata:
+  name: fichiers
+  description: Shared folder, read-only
+spec:
+  type: mcp
+  transport: stdio
+  command: ["npx", "-y", "@modelcontextprotocol/server-filesystem@2.4.0", "/data"]
+  mounts:
+    - hostPath: "{{ DOSSIER }}"
+      path: /data
+  allowedAgents:
+    selector: { catalogue: "oui" }
+---
+apiVersion: garnison.dev/v1
+kind: Agent
+metadata:
+  name: lecteur-dossier
+  labels: { catalogue: "oui" }
+spec:
+  model:
+    provider: anthropic
+    name: claude-haiku-5-5
+    secretRef: anthropic-key
+  prompt:
+    text: |
+      Take an inventory of the /data folder: tree (2 levels), largest files, names that
+      look like duplicates, files modified this week.
+      You cannot change anything: only suggest a tidy-up, in 10 lines at most.
+      Write in {{ LANGUAGE }}.
+  tools:
+    - ref: fichiers
+      actions: [list_directory, directory_tree, get_file_info, search_files, list_allowed_directories]
+  trigger:
+    schedule: "0 9 * * 5"
+  limits:
+    maxCostPerDay: 0.30 EUR
+    maxToolCallsPerRun: 40

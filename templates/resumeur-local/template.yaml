@@ -1,0 +1,35 @@
+name: resumeur-local
+title: "Résumeur 100 % local"
+summary: "Résume un texte sur ta machine avec Ollama : aucune clé, aucun outil, rien ne sort."
+category: "Productivité"
+tags: ["local", "gratuit", "API"]
+model: ollama/qwen3.5:4b
+requires:
+  secrets: []
+  notes:
+    - "Ollama joignable par la passerelle modèles, avec le modèle téléchargé (`ollama pull qwen3.5:4b`). Ollama de la stack (profil `ollama`) : `http://ollama:11434`."
+params:
+  - name: LANGUAGE
+    label: "Langue des réponses"
+    default: "English"
+  - name: MODELE
+    label: "Modèle Ollama"
+    default: "qwen3.5:4b"
+  - name: OLLAMA_URL
+    label: "Adresse d'Ollama"
+    default: "http://host.docker.internal:11434"
+# English version (dashboard and CLI in English)
+en:
+  title: 100% local summarizer
+  summary: 'Summarizes a text on your machine with Ollama: no key, no tool, nothing leaves.'
+  category: Productivity
+  tags:
+  - local
+  - free
+  - API
+  notes:
+  - 'Ollama reachable by the model gateway, with the model pulled (`ollama pull qwen3.5:4b`). Ollama from the stack (`ollama` profile): `http://ollama:11434`.'
+  params:
+    LANGUAGE: Answer language
+    MODELE: Ollama model
+    OLLAMA_URL: Ollama address

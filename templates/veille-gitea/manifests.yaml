@@ -1,0 +1,50 @@
+apiVersion: garnison.dev/v1
+kind: Secret
+metadata:
+  name: gitea-token
+spec:
+  source:
+    store: true
+---
+apiVersion: garnison.dev/v1
+kind: Tool
+metadata:
+  name: gitea
+  description: Gitea repositories, read-only
+spec:
+  type: mcp
+  transport: http
+  image: docker.gitea.com/gitea-mcp-server:1.13.0
+  command: ["/app/gitea-mcp", "-t", "http", "-p", "8000", "-r"]
+  env:
+    GITEA_HOST: "{{ GITEA_HOST }}"
+  secretRef: gitea-token
+  allowedAgents:
+    selector: { catalogue: "oui" }
+---
+apiVersion: garnison.dev/v1
+kind: Agent
+metadata:
+  name: veille-gitea
+  labels: { catalogue: "oui" }
+spec:
+  model:
+    provider: anthropic
+    name: claude-haiku-5-5
+    secretRef: anthropic-key
+  prompt:
+    text: |
+      Write the weekly report on the reachable Gitea repositories, in {{ LANGUAGE }}:
+      - issues open for more than 14 days;
+      - pending pull requests, and for how long;
+      - what was closed this week.
+      End with the 3 topics to handle first, with the link to each.
+  tools:
+    - ref: gitea
+      actions: [list_my_repos, list_repo_issues, list_repo_pull_requests, get_issue_by_index]
+  trigger:
+    schedule: "0 8 * * 1"
+  limits:
+    maxCostPerDay: 0.30 EUR
+    maxToolCallsPerRun: 40
+    timeout: 15m

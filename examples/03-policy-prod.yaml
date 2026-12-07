@@ -1,0 +1,22 @@
+# Garde-fous communs à tous les agents de production : modèles autorisés,
+# actions interdites quel que soit l'agent, plafond de coût et réseau.
+apiVersion: garnison.dev/v1
+kind: Policy
+metadata:
+  name: garde-fous-prod
+spec:
+  selector:
+    env: prod
+  models:
+    allow:
+      - anthropic/claude-sonnet-*
+      - anthropic/claude-haiku-*
+      - ollama/*
+  tools:
+    deny:
+      - ref: slack-mcp
+        actions: [delete_message, invite_user]
+  limits:
+    maxCostPerDay: 20 EUR
+    timeout: 1h
+  network: [none, restricted]

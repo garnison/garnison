@@ -1,0 +1,51 @@
+# Approbation humaine : l'agent prépare un message, il ne part qu'après validation.
+#
+#   gsn apply -f examples/05-approbation-messagerie.yaml
+#   gsn run messager            # le run s'arrête sur l'envoi et attend
+#   gsn approvals               # la demande, avec les arguments exacts
+#   gsn approve <id>            # le message part (ou : gsn deny <id> --reason "…")
+#
+# L'agent ne peut pas envoyer lui-même : la passerelle MCP refuse `send_message` à son
+# jeton. C'est Garnison qui exécute l'appel approuvé, avec les arguments validés.
+apiVersion: garnison.dev/v1
+kind: Tool
+metadata:
+  name: messagerie
+  description: Boîte aux lettres de démonstration (garnison/mcp-messagerie)
+spec:
+  type: mcp
+  transport: http
+  image: garnison/mcp-messagerie:0.1
+  allowedAgents:
+    selector: { team: homelab }
+---
+apiVersion: garnison.dev/v1
+kind: Agent
+metadata:
+  name: messager
+  labels: { team: homelab }
+spec:
+  model:
+    provider: anthropic
+    name: claude-haiku-5-5
+    secretRef: anthropic-key
+  prompt:
+    text: |
+      Tu es l'assistant de l'administrateur du homelab.
+      1. Lis les alertes actives et l'état des cibles avec l'outil prometheus.
+      2. Rédige un message court (5 lignes au plus) qui résume l'état, en français.
+      3. Envoie-le à « admin » avec messagerie_send_message, objet « État du homelab ».
+      Si l'envoi est refusé, n'insiste pas : termine en expliquant que le message n'est pas parti.
+  tools:
+    - ref: prometheus
+      actions: [alerts, targets]
+    - ref: messagerie
+      actions: [send_message, list_messages]
+  limits:
+    maxCostPerDay: 0.20 EUR
+    maxToolCallsPerRun: 10
+  approval:
+    required_for: [send_message]
+    timeout: 30m
+  checkpoint:
+    every: tool_call

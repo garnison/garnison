@@ -1,0 +1,24 @@
+name: Release images
+
+# À chaque tag vX.Y.Z : construit et publie les images sur ghcr.io/garnison,
+# là où install.sh les télécharge par défaut.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: GARNISON_REGISTRY=ghcr.io/garnison scripts/publish-images.sh --build

@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<title>Garnison</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Garnison is the sovereign control plane for AI agents: one machine, deny-by-default tool access, budgets, human approvals and a hash-chained audit log. No Kubernetes required.">
+<script>/* thème choisi, appliqué avant le premier rendu */try{const v=localStorage.getItem("garnison-site-theme");if(v&&v!=="system")document.documentElement.dataset.theme=v}catch{}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a dark rampart band for the hero, then a reference manual with a sticky table of
+   contents on the left and the content column on the right. Gules + or, from Garnison's crest. */
+:root {
+  --bg: #f3f1ec;
+  --surface: #ffffff;
+  --ink: #1b1916;
+  --muted: #5d574f;
+  --line: #ddd7cc;
+  --gules: #9c1a1c;
+  --gules-ink: #ffffff;
+  --or: #8a6a10;
+  --or-bright: #c9a227;
+  --chip: #ebe6dc;
+  --term-bg: #17150f;
+  --term-fg: #ebe5d6;
+  --term-muted: #a39a86;
+  --term-accent: #e8b84a;
+  --ok: #2a7146;
+  --warn: #8a5800;
+  --bad: #b02418;
+  --band: #17150f;
+  --band-ink: #f3ede0;
+  --band-soft: #d9d1c0;    /* liens et texte courant du bandeau */
+  --band-dim: #b9ae96;     /* légendes du bandeau */
+  --band-line: #3a352c;    /* bordures du bandeau */
+  --band-accent: #c9a227;  /* « under guard. », surtitre du bandeau */
+  --font-display: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 6px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #121110; --surface: #1b1916; --ink: #ece8e1; --muted: #a59e92; --line: #2f2c27;
+    --gules: #e06a55; --gules-ink: #1a0604; --or: #d6b14b; --or-bright: #e2be5a; --chip: #262320;
+    --term-bg: #0c0b09; --ok: #5cb87f; --warn: #d9a03b; --bad: #ef6b62; --band: #0c0b09; --band-ink: #f3ede0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121110; --surface: #1b1916; --ink: #ece8e1; --muted: #a59e92; --line: #2f2c27;
+  --gules: #e06a55; --gules-ink: #1a0604; --or: #d6b14b; --or-bright: #e2be5a; --chip: #262320;
+  --term-bg: #0c0b09; --ok: #5cb87f; --warn: #d9a03b; --bad: #ef6b62; --band: #0c0b09; --band-ink: #f3ede0;
+  color-scheme: dark;
+}
+/* Blanc : tout en clair, bandeau compris ; le terminal reste sombre. */
+:root[data-theme="white"] {
+  --bg: #ffffff; --surface: #ffffff; --ink: #17161a; --muted: #57534e; --line: #e4e2dd; --chip: #f1efeb;
+  --gules: #9c1a1c; --or: #7a5d0c; --or-bright: #a8841c;
+  --band: #f6f5f2; --band-ink: #17161a; --band-soft: #3f3b36; --band-dim: #5f5a53; --band-line: #dcd8d0; --band-accent: #9c1a1c;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font-body); }
+a { color: var(--gules); text-underline-offset: 2px; }
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--or-bright); outline-offset: 2px; }
+code, pre, kbd { font-family: var(--font-mono); font-size: 0.875em; }
+:not(pre) > code { background: var(--chip); padding: 0.1em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+h1, h2, h3 { text-wrap: balance; }
+img { max-width: 100%; height: auto; }
+
+/* --- Top bar --- */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--band); }
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--band); color: var(--band-ink); border-bottom: 1px solid var(--band-line); }
+.topbar .inner { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 24px; padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font: 800 24px/1 var(--font-display); letter-spacing: .04em; text-transform: uppercase; }
+.topbar nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; }
+.topbar nav a { color: var(--band-soft); text-decoration: none; }
+.topbar nav a:hover { color: var(--band-ink); }
+.topbar .version { margin-left: auto; font: 500 12px var(--font-mono); color: var(--band-dim); border: 1px solid var(--band-line); padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
+.prefs { display: flex; align-items: center; gap: 8px; }
+.prefs a, .prefs select { font: 500 12px var(--font-mono); color: var(--band-ink); background: transparent; border: 1px solid var(--band-line); border-radius: 99px; padding: 3px 10px; text-decoration: none; cursor: pointer; }
+.prefs a:hover, .prefs select:hover { border-color: var(--band-accent); }
+.prefs select { appearance: none; padding-right: 22px; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 11px center / 4px 4px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) right 7px center / 4px 4px no-repeat; }
+.prefs select option { color: #17161a; background: #fff; }
+@media (max-width: 520px) { .topbar .version { display: none; } .prefs { margin-left: auto; } }
+@media (max-width: 860px) { .topbar nav { display: none; } }
+
+/* --- Hero: the rampart --- */
+.hero { background: var(--band); color: var(--band-ink); position: relative; padding-block: 72px 96px; overflow: hidden; }
+.hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 28px;
+  background: linear-gradient(to right, var(--bg) 0 40px, transparent 40px 80px) 0 0 / 80px 100% repeat-x; }
+.hero .inner { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 56px; align-items: center;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.eyebrow { font: 500 12px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .14em; color: var(--or); }
+.hero .eyebrow { color: var(--band-accent); }
+.hero h1 { font: 900 clamp(56px, 8vw, 104px)/0.9 var(--font-display); letter-spacing: .01em; text-transform: uppercase; margin: 14px 0 18px; }
+.hero h1 span { color: var(--band-accent); }
+.hero .lede { font-size: 20px; line-height: 1.5; max-width: 34em; color: var(--band-soft); margin: 0 0 28px; }
+.hero .cta { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 8px; font: 600 15px var(--font-body); padding: 11px 18px; border-radius: var(--radius); text-decoration: none; border: 1px solid transparent; cursor: pointer; }
+.btn.primary { background: #b3241f; color: #fff; }
+.btn.primary:hover { background: #c32b25; }
+.btn.ghost { color: var(--band-ink); border-color: var(--band-line); background: transparent; }
+.btn.ghost:hover { border-color: var(--band-accent); }
+.install { margin-top: 26px; display: flex; align-items: center; gap: 10px; background: #0b0a08; border: 1px solid #2e2a22; border-radius: var(--radius); padding: 10px 12px; max-width: 34em; }
+.install code { background: none; color: var(--term-fg); font-size: 14px; overflow-x: auto; white-space: nowrap; flex: 1; min-width: 0; }
+.install .prompt { color: var(--term-accent); font-family: var(--font-mono); }
+.hero figure { margin: 0; min-width: 0; }
+.hero video { width: 100%; border-radius: 8px; border: 1px solid var(--band-line); box-shadow: 0 24px 60px rgba(0,0,0,.45); background: #000; display: block; }
+.hero figcaption { font-size: 13px; color: var(--band-dim); margin-top: 10px; }
+@media (max-width: 920px) { .hero .inner { grid-template-columns: minmax(0, 1fr); gap: 36px; } .hero { padding-block: 48px 80px; } }
+
+/* --- Manual layout --- */
+.manual { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-block: 56px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 72px); align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; font-size: 14px; }
+.toc p { font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 18px 0 6px; }
+.toc p:first-child { margin-top: 0; }
+.toc a { display: block; color: var(--ink); text-decoration: none; padding: 4px 0 4px 12px; border-left: 2px solid var(--line); }
+.toc a:hover, .toc a.on { border-left-color: var(--gules); color: var(--gules); }
+@media (max-width: 980px) { .manual { grid-template-columns: 1fr; gap: 0; } .toc { display: none; } }
+main { min-width: 0; }
+section.chapter { padding-block: 8px 48px; border-bottom: 1px solid var(--line); margin-bottom: 48px; scroll-margin-top: 80px; }
+section.chapter:last-child { border-bottom: 0; }
+.chapter > header { margin-bottom: 22px; }
+.chapter h2 { font: 800 clamp(36px, 4.6vw, 52px)/1 var(--font-display); text-transform: uppercase; letter-spacing: .02em; margin: 6px 0 12px; }
+.chapter h3 { font: 600 20px/1.3 var(--font-body); margin: 34px 0 10px; scroll-margin-top: 80px; }
+.chapter .intro { font-size: 18px; color: var(--muted); max-width: 46em; margin: 0; }
+p, li { max-width: 46em; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+
+/* --- Blocks --- */
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.points > div { background: var(--surface); padding: 18px 20px; min-width: 0; }
+.points b { display: block; font-size: 16px; margin-bottom: 4px; }
+.points span { color: var(--muted); font-size: 15px; }
+.why { list-style: none; padding: 0; margin: 0 0 28px; display: grid; gap: 10px; counter-reset: why; }
+.why li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: 17px; max-width: none; }
+.why li::before { counter-increment: why; content: counter(why); font: 800 24px/1 var(--font-display); color: var(--gules); }
+
+.term { background: var(--term-bg); color: var(--term-fg); border-radius: var(--radius); position: relative; margin: 14px 0; border: 1px solid #2a261e; }
+.term pre { margin: 0; padding: 16px 18px; overflow-x: auto; line-height: 1.55; font-size: 13.5px; }
+.term .c { color: var(--term-muted); }
+.term .p { color: var(--term-accent); user-select: none; }
+.term .k { color: #f08a75; }
+.term .s { color: #b7d68c; }
+.term .label { position: absolute; top: 8px; right: 52px; font: 500 11px var(--font-mono); color: var(--term-muted); text-transform: uppercase; letter-spacing: .1em; }
+.copy { position: absolute; top: 6px; right: 6px; font: 500 12px var(--font-mono); background: #2a261e; color: var(--term-fg); border: 1px solid #3a352c; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+.copy:hover { border-color: var(--term-accent); }
+.install .copy { position: static; }
+
+.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 22px; counter-reset: step; }
+.steps > li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; max-width: none; }
+.steps > li::before { counter-increment: step; content: counter(step); width: 36px; height: 36px; display: grid; place-items: center; border: 2px solid var(--gules); color: var(--gules); border-radius: 50%; font: 800 20px/1 var(--font-display); }
+.steps h4 { margin: 4px 0 6px; font-size: 17px; }
+.steps > li > div { min-width: 0; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tabs button { font: 600 14px var(--font-body); background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 8px 12px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--gules); }
+.tabpanel { padding-top: 4px; }
+
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; overflow-x: auto; }
+.diagram svg { display: block; min-width: 720px; width: 100%; height: auto; }
+.diagram text { font-family: var(--font-body); }
+
+.gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 24px; }
+.gallery figure { margin: 0; min-width: 0; }
+.gallery button.shot { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); cursor: zoom-in; }
+.gallery img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; }
+.gallery figcaption { margin-top: 10px; }
+.gallery figcaption b { display: block; font-size: 16px; }
+.gallery figcaption span { color: var(--muted); font-size: 15px; }
+.gallery .wide { grid-column: 1 / -1; }
+.gallery .wide img { aspect-ratio: auto; }
+@media (max-width: 720px) { .gallery { grid-template-columns: 1fr; } }
+dialog.zoom { border: 0; padding: 0; background: transparent; max-width: min(1440px, 96vw); }
+dialog.zoom::backdrop { background: rgba(10,9,7,.82); }
+dialog.zoom img { display: block; max-height: 88vh; width: auto; border-radius: 6px; }
+dialog.zoom form { text-align: right; }
+dialog.zoom button { margin-top: 8px; font: 600 14px var(--font-body); background: #2a261e; color: #fff; border: 1px solid #4a4337; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card .cat { font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: .1em; color: var(--or); }
+.card h4 { margin: 0; font-size: 17px; }
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+.card code { font-size: 12.5px; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { font: 500 12px var(--font-mono); background: var(--chip); padding: 2px 7px; border-radius: 4px; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font: 600 12px var(--font-body); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--bg); }
+td code { white-space: nowrap; }
+.compare td:first-child { font-weight: 600; white-space: nowrap; }
+.compare td:nth-child(2) { background: color-mix(in srgb, var(--gules) 6%, var(--surface)); }
+
+.filter { display: flex; gap: 10px; align-items: center; margin: 6px 0 18px; flex-wrap: wrap; }
+.filter input { font: 15px var(--font-body); padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); width: min(420px, 100%); }
+.cmdgroup { margin-top: 28px; }
+.cmdgroup > h3 { margin-top: 0; }
+.cmd { border-top: 1px solid var(--line); padding: 18px 0; scroll-margin-top: 80px; }
+.cmd > .sig { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; }
+.cmd h4 { font: 500 17px var(--font-mono); margin: 0; }
+.cmd h4 a { color: var(--ink); text-decoration: none; }
+.cmd .what { color: var(--muted); }
+.cmd .term { margin: 10px 0 8px; }
+.cmd details summary { cursor: pointer; font-size: 14px; color: var(--muted); }
+.cmd details .table-wrap { margin-top: 8px; }
+details.ref { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin: 10px 0; }
+details.ref > summary { padding: 12px 16px; cursor: pointer; font-weight: 600; }
+details.ref > div { padding: 0 16px 16px; }
+details.ref .table-wrap { border: 0; }
+.note { border-left: 3px solid var(--or-bright); background: color-mix(in srgb, var(--or-bright) 9%, var(--surface)); padding: 12px 16px; border-radius: 0 var(--radius) var(--radius) 0; max-width: 46em; }
+.note.warn { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad) 7%, var(--surface)); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.two > * { min-width: 0; }
+@media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+.method { font: 600 11px var(--font-mono); padding: 2px 6px; border-radius: 4px; background: var(--chip); }
+
+footer.site { background: var(--band); color: var(--band-dim); font-size: 14px; border-top: 1px solid var(--band-line); }
+footer.site b { color: var(--band-ink); }
+footer.site .inner { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; padding-block: 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+footer.site a { color: var(--band-ink); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+html { scroll-behavior: smooth; }
+</style>
+<link rel="alternate" hreflang="fr" href="fr/">
+</head>
+<body>
+<header class="topbar">
+  <div class="inner">
+    <a class="brand" href="#top" aria-label="Garnison, top of the page"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="#b3241f"/><path d="M11 12h10v3H11zm2 3h6v8h-6z" fill="#f3ede0" opacity=".9"/></svg>Garnison</a>
+    <nav aria-label="Sections">
+      <a href="#product">Product</a><a href="#demo">Demo</a><a href="#quickstart">Get started</a><a href="#dashboard">Dashboard</a><a href="#cli">CLI</a><a href="#reference">Reference</a><a href="#operations">Operations</a>
+    </nav>
+    <span class="version">v1.1.0 · AGPL-3.0</span>
+    <div class="prefs">
+      <a id="lang" href="fr/" hreflang="fr" lang="fr" title="Lire en français">FR</a>
+      <select id="theme" aria-label="Theme">
+        <option value="system">System</option><option value="light">Garnison</option><option value="white">White</option><option value="dark">Dark</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<div class="hero" id="top">
+  <div class="inner">
+    <div>
+      <div class="eyebrow">Control plane for AI agents</div>
+      <h1>Your agents,<br><span>under guard.</span></h1>
+      <p class="lede">Garnison runs AI agents on your own machine and controls what they do: which model they call and for how much, which tools they may use, action by action, which secrets they act with, and who did what, when. No Kubernetes required.</p>
+      <div class="cta">
+        <a class="btn primary" href="#quickstart">Install in two minutes</a>
+        <a class="btn ghost" href="#demo">Watch the demo</a>
+      </div>
+      <div class="install" role="group" aria-label="Install command">
+        <span class="prompt">$</span><code id="install-cmd">curl -fsSL https://garnison.dev/install.sh -o install.sh &amp;&amp; sudo bash install.sh</code>
+        <button class="copy" type="button" data-copy="#install-cmd">Copy</button>
+      </div>
+    </div>
+    <figure>
+      <video src="assets/garnison-demo.mp4" autoplay muted loop playsinline aria-label="15-second loop: install an agent from the catalogue, deny an action in the chat, replay the session"></video>
+      <figcaption>Install an agent, deny an action it wanted to send, replay the session. 15 seconds, real instance.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<div class="manual">
+  <nav class="toc" aria-label="Table of contents">
+    <p>Overview</p>
+    <a href="#product">Why Garnison</a><a href="#demo">Demo</a><a href="#how">How it works</a><a href="#compare">Comparison</a>
+    <p>Use it</p>
+    <a href="#quickstart">Get started</a><a href="#concepts">Resources</a><a href="#dashboard">Dashboard</a><a href="#catalogue">Catalogue</a><a href="#models">Models</a><a href="#integrate">API &amp; MCP</a>
+    <p>Reference</p>
+    <a href="#cli">CLI commands</a><a href="#reference">YAML fields</a><a href="#http">HTTP API</a><a href="#operations">Operations</a>
+  </nav>
+
+  <main>
+    <section class="chapter" id="product">
+      <header><div class="eyebrow">Why Garnison</div><h2>A guard post, not a cluster</h2>
+        <p class="intro">AI agents hold API keys, reach your tools and spend money. Garnison puts a gate in front of each of those, on a single machine with Docker.</p></header>
+      <ol class="why">
+        <li><span>Your AI agents have keys, tools and a budget: they need a guard post, not a cluster.</span></li>
+        <li><span>One machine with Docker is enough: <code>./install.sh</code>, two minutes, and every agent runs in its own container.</span></li>
+        <li><span>Everything is denied by default; each MCP tool opens action by action, every euro is capped.</span></li>
+        <li><span>Sensitive actions wait for your approval, from the dashboard or your phone.</span></li>
+        <li><span>A hash-chained audit log answers "who did what, when, for how much", and every session can be replayed.</span></li>
+      </ol>
+      <div class="points">
+        <div><b>Nothing allowed by default</b><span>An agent only reaches the tool actions it was granted, through an MCP gateway that denies the rest.</span></div>
+        <div><b>No key inside an agent</b><span>Model and tool keys are encrypted and injected by the gateways at call time.</span></div>
+        <div><b>Budget kept</b><span>Every model call is counted in euros; the agent pauses at its daily cap.</span></div>
+        <div><b>Isolated</b><span>Internal network with no egress, loop detection, emergency stop.</span></div>
+        <div><b>Human in the loop</b><span>Sensitive actions wait for your approval, with the exact arguments.</span></div>
+        <div><b>Resume without loss</b><span>A run cut off mid-task restarts from its last checkpoint.</span></div>
+        <div><b>Traceable</b><span>Append-only, hash-chained audit log; any tampering is detected.</span></div>
+        <div><b>Open</b><span>Agents are callable through an API, including an OpenAI-compatible one.</span></div>
+      </div>
+    </section>
+
+    <section class="chapter" id="demo">
+      <header><div class="eyebrow">Demo</div><h2>Two minutes, real instance</h2>
+        <p class="intro">Recorded on a real Garnison install: no mock-ups, real agents, real costs (a few tenths of a cent).</p></header>
+      <video src="assets/garnison-demo-2min.mp4" controls preload="metadata" poster="assets/poster.webp" style="width:100%;border-radius:8px;border:1px solid var(--line);background:#000;display:block" aria-label="Garnison two-minute demo"></video>
+      <div class="table-wrap" style="margin-top:16px">
+        <table>
+          <thead><tr><th>Time</th><th>What you see</th></tr></thead>
+          <tbody>
+            <tr><td>0:05</td><td>Overview: cost, runs, approvals, what needs attention.</td></tr>
+            <tr><td>0:14</td><td>Install a local summarizer from the catalogue in one click, then chat with it (local model, €0).</td></tr>
+            <tr><td>0:38</td><td>Risk grade A to F, schedule without cron, publish on the public status page.</td></tr>
+            <tr><td>0:51</td><td>The agent wants to send a message; Garnison holds it, you deny it, the agent stops cleanly.</td></tr>
+            <tr><td>1:07</td><td>Access map: every tool call lights up live, in 2D and in 3D.</td></tr>
+            <tr><td>1:24</td><td>Replay, model benchmarks, hash-chained audit log, status page, languages and themes.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="chapter" id="how">
+      <header><div class="eyebrow">How it works</div><h2>Every call goes through a gate</h2>
+        <p class="intro">Agents live on an internal network with no way out. The only doors are two gateways that hold the keys, check the rules and record everything.</p></header>
+      <div class="diagram" role="img" aria-label="Architecture: you talk to the API; the reconciler starts one container per agent on an internal network; agents reach models only through the model gateway and tools only through the MCP gateway.">
+        <svg viewBox="0 0 980 360" xmlns="http://www.w3.org/2000/svg">
+          <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--muted)"/></marker></defs>
+          <rect x="10" y="20" width="170" height="70" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="95" y="50" text-anchor="middle" font-weight="600" fill="var(--ink)" font-size="15">You</text>
+          <text x="95" y="70" text-anchor="middle" fill="var(--muted)" font-size="12">gsn · dashboard · API</text>
+          <rect x="230" y="20" width="190" height="70" rx="6" fill="var(--surface)" stroke="var(--gules)" stroke-width="1.5"/>
+          <text x="325" y="50" text-anchor="middle" font-weight="600" fill="var(--ink)" font-size="15">API</text>
+          <text x="325" y="70" text-anchor="middle" fill="var(--muted)" font-size="12">desired state · audit · runs</text>
+          <rect x="230" y="130" width="190" height="62" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="325" y="157" text-anchor="middle" font-weight="600" fill="var(--ink)" font-size="15">Reconciler</text>
+          <text x="325" y="176" text-anchor="middle" fill="var(--muted)" font-size="12">one container per agent · cron</text>
+          <rect x="470" y="20" width="120" height="70" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="530" y="60" text-anchor="middle" fill="var(--ink)" font-size="14">PostgreSQL</text>
+          <rect x="230" y="232" width="250" height="112" rx="8" fill="none" stroke="var(--or-bright)" stroke-dasharray="6 5"/>
+          <text x="244" y="252" fill="var(--or)" font-size="12" font-family="var(--font-mono)">internal network · no egress</text>
+          <rect x="262" y="266" width="186" height="62" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="355" y="293" text-anchor="middle" font-weight="600" fill="var(--ink)" font-size="15">Agent container</text>
+          <text x="355" y="312" text-anchor="middle" fill="var(--muted)" font-size="12">runtime · no keys</text>
+          <rect x="560" y="200" width="190" height="62" rx="6" fill="var(--surface)" stroke="var(--gules)" stroke-width="1.5"/>
+          <text x="655" y="227" text-anchor="middle" font-weight="600" fill="var(--ink)" font-size="15">Model gateway</text>
+          <text x="655" y="246" text-anchor="middle" fill="var(--muted)" font-size="12">keys · € budget · fallback</text>
+          <rect x="560" y="282" width="190" height="62" rx="6" fill="var(--surface)" stroke="var(--gules)" stroke-width="1.5"/>
+          <text x="655" y="309" text-anchor="middle" font-weight="600" fill="var(--ink)" font-size="15">MCP gateway</text>
+          <text x="655" y="328" text-anchor="middle" fill="var(--muted)" font-size="12">per-action rules · secrets</text>
+          <rect x="800" y="200" width="170" height="62" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="885" y="227" text-anchor="middle" fill="var(--ink)" font-size="14">Claude · OpenAI</text>
+          <text x="885" y="246" text-anchor="middle" fill="var(--muted)" font-size="12">Ollama · vLLM</text>
+          <rect x="800" y="282" width="170" height="62" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="885" y="309" text-anchor="middle" fill="var(--ink)" font-size="14">MCP servers</text>
+          <text x="885" y="328" text-anchor="middle" fill="var(--muted)" font-size="12">tools network</text>
+          <g stroke="var(--muted)" stroke-width="1.5" fill="none" marker-end="url(#ar)">
+            <path d="M180 55 H226"/><path d="M420 55 H466"/><path d="M325 90 V126"/><path d="M325 192 V262"/>
+            <path d="M448 290 C 500 290, 510 231, 556 231"/><path d="M448 306 C 500 306, 510 313, 556 313"/>
+            <path d="M750 231 H796"/><path d="M750 313 H796"/>
+          </g>
+          <text x="502" y="262" fill="var(--muted)" font-size="11" font-family="var(--font-mono)">1 h JWT</text>
+        </svg>
+      </div>
+      <h3>A tool call, step by step</h3>
+      <ol class="steps">
+        <li><div><h4>Short-lived tokens, no keys</h4><p>The runtime receives two one-hour tokens: one for the model gateway, one for the MCP gateway. No provider key, no tool secret.</p></div></li>
+        <li><div><h4>The gateway checks the rule</h4><p>The model asks for <code>prometheus_query</code>. agentgateway checks the token, then the rule: this agent, this tool, this action. Anything else is denied and recorded.</p></div></li>
+        <li><div><h4>The secret is added on the way</h4><p>The gateway adds the tool's secret and relays to the MCP server, on a network the agent cannot reach.</p></div></li>
+        <li><div><h4>Everything lands in the audit log</h4><p>The reconciler collects the gateway's log; the call appears in the hash-chained audit, with its cost and duration.</p></div></li>
+      </ol>
+    </section>
+
+    <section class="chapter" id="compare">
+      <header><div class="eyebrow">Comparison</div><h2>Where Garnison fits</h2>
+        <p class="intro">If you already run a cluster with a platform team, Kagent is a good choice. Garnison targets the other case: one machine, one person, and a good night's sleep.</p></header>
+      <div class="table-wrap">
+        <table class="compare">
+          <thead><tr><th></th><th>Garnison</th><th>Kubernetes + Kagent</th><th>Home-made scripts</th></tr></thead>
+          <tbody>
+            <tr><td>You need</td><td>one machine with Docker</td><td>a Kubernetes cluster</td><td>Python and cron</td></tr>
+            <tr><td>Install</td><td><code>./install.sh</code>, ~2 min</td><td>Helm and CRDs on the cluster</td><td>nothing, then everything else</td></tr>
+            <tr><td>Declare an agent</td><td>YAML, <code>gsn apply</code>, or one click in the catalogue</td><td>CRDs (<code>Agent</code>, <code>AgentTemplate</code>, <code>RemoteMCPServer</code>)</td><td>code</td></tr>
+            <tr><td>MCP tool permissions</td><td>deny by default, action by action, enforced by the gateway</td><td>tool list per server (not on the Claude harness)</td><td>to be written</td></tr>
+            <tr><td>Per-agent budget</td><td>daily cap in euros, automatic pause</td><td>not found in the docs we read</td><td>to be written</td></tr>
+            <tr><td>Human approval</td><td>per action, dashboard or CLI</td><td>per MCP server, through an A2A client</td><td>to be written</td></tr>
+            <tr><td>Audit</td><td>hash-chained log, step-by-step replay</td><td>OpenTelemetry traces</td><td>logs</td></tr>
+            <tr><td>Secrets</td><td>encrypted, never in the agent's container</td><td>Kubernetes Secrets via the egress gateway</td><td>environment variables</td></tr>
+            <tr><td>Local fallback model</td><td>automatic switch to Ollama and back</td><td>not found in the docs we read</td><td>to be written</td></tr>
+            <tr><td>License</td><td>AGPL-3.0</td><td>Apache-2.0</td><td>yours</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted">Kagent: based on its 1.0 documentation (November 2026). Spotted a mistake? A pull request is welcome.</p>
+    </section>
+
+    <section class="chapter" id="quickstart">
+      <header><div class="eyebrow">Get started</div><h2>Install, sign in, run an agent</h2>
+        <p class="intro">A Linux server (x86_64 or arm64), 2 GB of RAM, 10 GB of disk. The script installs Docker if it is missing.</p></header>
+      <ol class="steps">
+        <li><div><h4>Install</h4>
+          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>curl -fsSL https://garnison.dev/install.sh -o install.sh
+<span class="p">$ </span>sudo bash install.sh            <span class="c"># --listen 100.x.y.z to listen on Tailscale, --yes for no prompts</span></pre></div>
+          <p class="small muted">Idempotent: it creates <code>/opt/garnison</code>, random secrets, the networks, pulls the images, starts the database, the API, the reconciler and both gateways, and installs <code>gsn</code>. About 2 minutes.</p></div></li>
+        <li><div><h4>Reach the dashboard</h4>
+          <p>The API listens on <code>127.0.0.1:8740</code> by default. Use an SSH tunnel, Tailscale or an HTTPS reverse proxy, then sign in with the admin token.</p>
+          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>ssh -L 8740:127.0.0.1:8740 my-server     <span class="c"># then http://localhost:8740/ui</span>
+<span class="p">$ </span>sudo cat /opt/garnison/admin-token</pre></div></div></li>
+        <li><div><h4>Run a first agent, 100% local</h4>
+          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn template install resumeur-local
+<span class="p">$ </span>gsn invoke resumeur-local "Summarize: Garnison controls AI agents…"</pre></div></div></li>
+        <li><div><h4>Or one with Claude and an approval</h4>
+          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn secret create anthropic-key          <span class="c"># hidden input</span>
+<span class="p">$ </span>gsn template install messager-approbation
+<span class="p">$ </span>gsn run messager
+<span class="p">$ </span>gsn approvals                            <span class="c"># the message waits for you</span>
+<span class="p">$ </span>gsn approve 1</pre></div></div></li>
+      </ol>
+    </section>
+
+    <section class="chapter" id="concepts">
+      <header><div class="eyebrow">Resources</div><h2>Four kinds of YAML</h2>
+        <p class="intro">Everything is declared in <code>garnison.dev/v1</code> manifests and applied with <code>gsn apply</code>, the dashboard editor or the API. Garnison makes reality match.</p></header>
+      <div class="tabs" role="tablist" aria-label="Resource kinds">
+        <button role="tab" aria-selected="true" aria-controls="k-agent" id="t-agent">Agent</button>
+        <button role="tab" aria-selected="false" aria-controls="k-tool" id="t-tool">Tool</button>
+        <button role="tab" aria-selected="false" aria-controls="k-secret" id="t-secret">Secret</button>
+        <button role="tab" aria-selected="false" aria-controls="k-policy" id="t-policy">Policy</button>
+      </div>
+      <div class="tabpanel" role="tabpanel" id="k-agent" aria-labelledby="t-agent">
+        <p>Model, instructions, granted tools, limits, trigger, checkpoints, approvals.</p>
+        <div class="term"><span class="label">yaml</span><button class="copy" type="button">Copy</button><pre><span class="k">apiVersion:</span> garnison.dev/v1
+<span class="k">kind:</span> Agent
+<span class="k">metadata:</span>
+  <span class="k">name:</span> sentinel
+  <span class="k">labels:</span> { team: infra }
+<span class="k">spec:</span>
+  <span class="k">model:</span>
+    <span class="k">provider:</span> anthropic                 <span class="c"># anthropic | openai | ollama | vllm</span>
+    <span class="k">name:</span> claude-haiku-5-5
+    <span class="k">secretRef:</span> anthropic-key           <span class="c"># gsn secret create anthropic-key</span>
+    <span class="k">fallback:</span> [ollama/qwen2.5:3b]       <span class="c"># if the cloud fails or the budget runs out</span>
+  <span class="k">prompt:</span>
+    <span class="k">text:</span> <span class="s">|</span>
+      <span class="s">Every morning, check the targets and alerts. Start with OK or WARNING, 10 lines max.</span>
+  <span class="k">tools:</span>
+    - <span class="k">ref:</span> prometheus
+      <span class="k">actions:</span> [query, alerts, targets]   <span class="c"># everything else is denied</span>
+  <span class="k">approval:</span>
+    <span class="k">required_for:</span> []                  <span class="c"># actions that wait for a human</span>
+  <span class="k">trigger:</span> { schedule: <span class="s">"0 7 * * *"</span> }
+  <span class="k">limits:</span> { maxCostPerDay: 0.50 EUR, maxToolCallsPerRun: 25, timeout: 10m }
+  <span class="k">publicStatus:</span> { enabled: true, name: Infrastructure watch }</pre></div>
+      </div>
+      <div class="tabpanel" role="tabpanel" id="k-tool" aria-labelledby="t-tool" hidden>
+        <p>An MCP server: external (<code>url</code>), a managed image (<code>image</code>) or a stdio command run in the MCP bridge.</p>
+        <div class="term"><span class="label">yaml</span><button class="copy" type="button">Copy</button><pre><span class="k">apiVersion:</span> garnison.dev/v1
+<span class="k">kind:</span> Tool
+<span class="k">metadata:</span>
+  <span class="k">name:</span> gitea
+<span class="k">spec:</span>
+  <span class="k">type:</span> mcp
+  <span class="k">transport:</span> http
+  <span class="k">image:</span> docker.gitea.com/gitea-mcp-server:1.13.0
+  <span class="k">command:</span> [<span class="s">"/app/gitea-mcp"</span>, <span class="s">"-t"</span>, <span class="s">"http"</span>, <span class="s">"-p"</span>, <span class="s">"8000"</span>, <span class="s">"-r"</span>]   <span class="c"># -r: read-only</span>
+  <span class="k">env:</span> { GITEA_HOST: https://gitea.example.org }
+  <span class="k">secretRef:</span> gitea-token                <span class="c"># added by the gateway, never seen by the agent</span>
+  <span class="k">allowedAgents:</span>
+    <span class="k">selector:</span> { team: infra }</pre></div>
+      </div>
+      <div class="tabpanel" role="tabpanel" id="k-secret" aria-labelledby="t-secret" hidden>
+        <p>Where a sensitive value comes from. A manifest never contains the value: <code>gsn secret create</code> encrypts it in Garnison (AES-256-GCM).</p>
+        <div class="term"><span class="label">yaml</span><button class="copy" type="button">Copy</button><pre><span class="k">apiVersion:</span> garnison.dev/v1
+<span class="k">kind:</span> Secret
+<span class="k">metadata:</span>
+  <span class="k">name:</span> gitea-token
+<span class="k">spec:</span>
+  <span class="k">source:</span>
+    <span class="k">store:</span> true      <span class="c"># or env: VARIABLE, file: /path</span></pre></div>
+      </div>
+      <div class="tabpanel" role="tabpanel" id="k-policy" aria-labelledby="t-policy" hidden>
+        <p>Rules enforced on a group of agents, whatever their manifest says. The most restrictive one wins.</p>
+        <div class="term"><span class="label">yaml</span><button class="copy" type="button">Copy</button><pre><span class="k">apiVersion:</span> garnison.dev/v1
+<span class="k">kind:</span> Policy
+<span class="k">metadata:</span>
+  <span class="k">name:</span> prod-guardrails
+<span class="k">spec:</span>
+  <span class="k">selector:</span> { env: prod }
+  <span class="k">models:</span> { allow: [<span class="s">"anthropic/claude-*"</span>] }
+  <span class="k">tools:</span>
+    <span class="k">deny:</span> [{ ref: gitea, actions: [delete_file, create_release] }]
+  <span class="k">network:</span> [restricted, none]
+  <span class="k">limits:</span> { maxCostPerDay: 2 EUR }</pre></div>
+      </div>
+      <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn validate -f sentinel.yaml   <span class="c"># errors with the line and a suggested fix, nothing sent</span>
+<span class="p">$ </span>gsn apply -f sentinel.yaml
+<span class="p">$ </span>gsn describe agent sentinel     <span class="c"># effective permissions after policies, risk grade</span></pre></div>
+    </section>
+
+    <section class="chapter" id="dashboard">
+      <header><div class="eyebrow">Dashboard</div><h2>Everything, at a glance</h2>
+        <p class="intro">The dashboard at <code>/ui</code> does everything the CLI does, live. It works on a phone, in English or French, in four themes. Click a screenshot to enlarge it.</p></header>
+      <div class="gallery">
+        <figure class="wide"><button class="shot" type="button" data-zoom="assets/overview.webp"><img src="assets/overview.webp" alt="Overview page with indicators, 14-day charts and recent activity" loading="lazy"></button>
+          <figcaption><b>Overview</b><span>Today's agents, cost against the combined cap, runs, model and tool calls, approvals; 14-day cost and runs; what needs attention; upcoming scheduled runs; recent activity.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/agent.webp"><img src="assets/agent.webp" alt="Agent page with effective permissions and risk grade" loading="lazy"></button>
+          <figcaption><b>Agent page</b><span>Model, budget, trigger, network, limits, effective permissions after policies, and the A–F risk grade with every point explained.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/chat.webp"><img src="assets/chat.webp" alt="Chat with an agent, an approval request and a denial in the thread" loading="lazy"></button>
+          <figcaption><b>Live chat</b><span>Talk to any agent under its usual rules. Tool calls, approvals and denials show in the thread; switch models between turns.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/map.webp"><img src="assets/map.webp" alt="2D access map of agents, tools and MCP servers" loading="lazy"></button>
+          <figcaption><b>Access map</b><span>Agents → tools → MCP servers. Colour and dash by permission; each link lights up live on a tool call.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/map3d.webp"><img src="assets/map3d.webp" alt="3D access map" loading="lazy"></button>
+          <figcaption><b>Access map in 3D</b><span>The same map in volume: spheres coloured by risk grade, cubes for tools, cylinders for servers. Drag, zoom, click to open.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/replay.webp"><img src="assets/replay.webp" alt="Replay player of a conversation" loading="lazy"></button>
+          <figcaption><b>Replay</b><span>Play a conversation or a run step by step, ×1 or ×4, with each step's checkpoint. Share a read-only link, secrets redacted.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/versions.webp"><img src="assets/versions.webp" alt="Agent versions with side-by-side diff" loading="lazy"></button>
+          <figcaption><b>Versions</b><span>Every change is a revision: side-by-side diff of configuration and instructions, one-click restore.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/schedule.webp"><img src="assets/schedule.webp" alt="Schedule card with presets, translation and history" loading="lazy"></button>
+          <figcaption><b>Schedule</b><span>Presets or a builder instead of cron, a plain-language translation, the next runs, "Run now" and the history.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/bench.webp"><img src="assets/bench.webp" alt="Benchmark results comparing three models" loading="lazy"></button>
+          <figcaption><b>Benchmarks</b><span>The same task on several models: success, cost, latency, tokens, tool calls. The cheapest success wins.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/catalogue.webp"><img src="assets/catalogue.webp" alt="Catalogue of ready-made agents" loading="lazy"></button>
+          <figcaption><b>Catalogue</b><span>Ready-made agents with settings, missing secrets flagged, guardrails in place. Install in a click.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/audit.webp"><img src="assets/audit.webp" alt="Audit log with chain verification" loading="lazy"></button>
+          <figcaption><b>Audit</b><span>Search by agent, type and period, follow live, export CSV or JSON, verify the hash chain in one click.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/editor.webp"><img src="assets/editor.webp" alt="Agent editor form" loading="lazy"></button>
+          <figcaption><b>Editor</b><span>Create and edit agents, tools, secrets and policies as a form or as YAML; validate before saving, exactly like <code>gsn apply</code>.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/status.webp"><img src="assets/status.webp" alt="Public status page" loading="lazy"></button>
+          <figcaption><b>Public status page</b><span>Opt-in per agent: public name, state and 30-day availability, in the visitor's language. Nothing sensitive, no JavaScript.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/theme-garnison.webp"><img src="assets/theme-garnison.webp" alt="Dashboard in the Garnison theme" loading="lazy"></button>
+          <figcaption><b>Themes and languages</b><span>System, light, dark or Garnison (gules and gold), with WCAG AA contrast tested on each; English or French, following the browser.</span></figcaption></figure>
+        <figure><button class="shot" type="button" data-zoom="assets/mobile.webp"><img src="assets/mobile.webp" alt="Approvals page on a phone" loading="lazy" style="object-fit:contain;background:var(--bg)"></button>
+          <figcaption><b>On a phone</b><span>Burger menu, tables as cards, 44 px touch targets: approve or pause from your pocket.</span></figcaption></figure>
+      </div>
+      <dialog class="zoom" id="zoom" aria-label="Enlarged screenshot"><img id="zoom-img" alt=""><form method="dialog"><button type="submit">Close</button></form></dialog>
+    </section>
+
+    <section class="chapter" id="catalogue">
+      <header><div class="eyebrow">Catalogue</div><h2>Ready-made agents</h2>
+        <p class="intro">Each template is a folder with a card, the manifests and a README. Install it with one command or one click; settings are filled in, missing secrets flagged, and resources you created yourself are never overwritten without confirmation.</p></header>
+      <div class="cards"><div class="card"><span class="cat">Communication</span><h4>Morning mail</h4><p>Sorts your mailbox every morning and drafts replies; nothing is sent without your approval, nothing is deleted.</p><div class="tags"><span class="tag">mail</span><span class="tag">human approval</span><span class="tag">scheduled</span></div><p class="small">Model <code>anthropic/claude-haiku-5-5</code> · needs <code>anthropic-key</code>, <code>mail-motdepasse</code></p><code>gsn template install courrier</code></div>
+<div class="card"><span class="cat">Files</span><h4>Folder reader</h4><p>A weekly inventory of a shared folder (new files, duplicates, large files), without ever writing to it.</p><div class="tags"><span class="tag">files</span><span class="tag">read-only</span><span class="tag">scheduled</span></div><p class="small">Model <code>anthropic/claude-haiku-5-5</code> · needs <code>anthropic-key</code></p><code>gsn template install lecteur-dossier</code></div>
+<div class="card"><span class="cat">Communication</span><h4>Messenger with approval</h4><p>Drafts a message that is only sent after your approval: the gateway denies sending to the agent alone.</p><div class="tags"><span class="tag">human approval</span><span class="tag">demo</span></div><p class="small">Model <code>anthropic/claude-haiku-5-5</code> · needs <code>anthropic-key</code></p><code>gsn template install messager-approbation</code></div>
+<div class="card"><span class="cat">Productivity</span><h4>100% local summarizer</h4><p>Summarizes a text on your machine with Ollama: no key, no tool, nothing leaves.</p><div class="tags"><span class="tag">local</span><span class="tag">free</span><span class="tag">API</span></div><p class="small">Model <code>ollama/qwen3.5:4b</code> · needs nothing</p><code>gsn template install resumeur-local</code></div>
+<div class="card"><span class="cat">Infrastructure</span><h4>Prometheus sentinel</h4><p>Every morning, a report on your servers from Prometheus: OK or WARNING, in 10 lines.</p><div class="tags"><span class="tag">infra</span><span class="tag">read-only</span><span class="tag">scheduled</span></div><p class="small">Model <code>anthropic/claude-haiku-5-5</code> · needs <code>anthropic-key</code></p><code>gsn template install sentinelle-prometheus</code></div>
+<div class="card"><span class="cat">Development</span><h4>Gitea watch</h4><p>Every Monday, a report on the open issues and pull requests of your Gitea, read-only.</p><div class="tags"><span class="tag">git</span><span class="tag">read-only</span><span class="tag">scheduled</span></div><p class="small">Model <code>anthropic/claude-haiku-5-5</code> · needs <code>anthropic-key</code>, <code>gitea-token</code></p><code>gsn template install veille-gitea</code></div></div>
+      <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn template list
+<span class="p">$ </span>gsn template install veille-gitea --set GITEA_HOST=https://git.example.org --set LANGUAGE=English
+<span class="p">$ </span>gsn template check templates/my-agent     <span class="c"># before a pull request; CI runs it too</span></pre></div>
+    </section>
+
+    <section class="chapter" id="models">
+      <header><div class="eyebrow">Models</div><h2>Fallback, switching, benchmarks</h2>
+        <p class="intro">The model gateway is the only component that calls providers. It switches, converts histories between Anthropic and OpenAI formats, and counts every call in euros.</p></header>
+      <div class="two">
+        <div><h3>Automatic fallback</h3>
+          <p>On provider errors, timeouts, a rejected key, or when the daily budget runs out (to a free model only), the call is replayed on the fallback in the same request. Garnison returns to the main model after <code>fallbackRetryAfter</code>.</p>
+          <div class="term"><span class="label">yaml</span><pre><span class="k">model:</span>
+  <span class="k">provider:</span> anthropic
+  <span class="k">name:</span> claude-haiku-5-5
+  <span class="k">secretRef:</span> anthropic-key
+  <span class="k">fallback:</span>
+    - ollama/qwen2.5:3b
+  <span class="k">fallbackRetryAfter:</span> 600</pre></div></div>
+        <div><h3>Switch without redeploying</h3>
+          <p>Change a live agent's model from the next call, or only one conversation's model from the chat.</p>
+          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn set model watch ollama/qwen2.5:3b
+<span class="p">$ </span>gsn set model watch openai/gpt-5-mini --secret openai-key
+<span class="p">$ </span>gsn set model watch --reset</pre></div></div>
+      </div>
+      <h3>Benchmarks</h3>
+      <p>Run the same task on several models under the agent's rules, and let verifiable expectations pick the cheapest success.</p>
+      <div class="two">
+        <div class="term"><span class="label">task.yaml</span><pre><span class="k">input:</span> How many Prometheus targets are up?
+<span class="k">expect:</span>
+  <span class="k">contains:</span> [alertmanager, cadvisor]
+  <span class="k">regex:</span> <span class="s">'\b4\b'</span>
+  <span class="k">maxToolCalls:</span> 4</pre></div>
+        <div class="term"><pre><span class="p">$ </span>gsn bench sentinel --task task.yaml \
+    --models anthropic/claude-haiku-5-5,ollama/qwen2.5:3b
+
+MODEL                         RESULT     COST     LATENCY
+<span class="s">★ anthropic/claude-haiku-5-5  succeeded  €0.0003  1.9 s</span>
+  ollama/qwen2.5:3b           failure    €0.0000  13.8 s
+
+Cheapest success: anthropic/claude-haiku-5-5</pre></div>
+      </div>
+    </section>
+
+    <section class="chapter" id="integrate">
+      <header><div class="eyebrow">API &amp; MCP</div><h2>Call agents, drive Garnison</h2>
+        <p class="intro">Applications call agents with an API key, including through the OpenAI SDK. Assistants like Claude drive Garnison through its MCP server.</p></header>
+      <h3>Invoke an agent</h3>
+      <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn apikey create n8n --agents watch --rate 10/m --quota 200/d \
+    --webhook-allow https://n8n.example.org/ --save ~/.garnison/n8n.env
+<span class="p">$ </span>curl -X POST https://garnison.example.org/v1/agents/watch/invoke \
+    -H "Authorization: Bearer $GARNISON_API_KEY" -H "Content-Type: application/json" \
+    -d '{"input": "Quick report", "mode": "async", "webhook": "https://n8n.example.org/webhook/watch"}'</pre></div>
+      <div class="two">
+        <div><h3>OpenAI-compatible</h3>
+          <div class="term"><span class="label">python</span><pre><span class="k">from</span> openai <span class="k">import</span> OpenAI
+
+client = OpenAI(base_url=<span class="s">"https://garnison.example.org/v1"</span>,
+                api_key=GARNISON_API_KEY)
+r = client.chat.completions.create(
+    model=<span class="s">"agent/watch"</span>,
+    messages=[{<span class="s">"role"</span>: <span class="s">"user"</span>, <span class="s">"content"</span>: <span class="s">"Quick report"</span>}],
+)</pre></div></div>
+        <div><h3>Webhooks, signed</h3>
+          <p class="small">Each result is posted to your webhook with <code>X-Garnison-Signature: t=…,v1=…</code>, an HMAC-SHA256 of <code>"&lt;t&gt;." + body</code>. Six attempts over ~45 minutes.</p>
+          <div class="term"><span class="label">python</span><pre><span class="k">def</span> valid(sig, body, secret):
+    parts = dict(p.split(<span class="s">"="</span>, 1) <span class="k">for</span> p <span class="k">in</span> sig.split(<span class="s">","</span>))
+    mac = hmac.new(secret, f<span class="s">"{parts['t']}."</span>.encode() + body,
+                   hashlib.sha256).hexdigest()
+    <span class="k">return</span> hmac.compare_digest(parts[<span class="s">"v1"</span>], mac)</pre></div></div>
+      </div>
+      <h3>Garnison as an MCP server</h3>
+      <p>Ask Claude "which agent cost the most today?" or "pause the watch agent". Read-only by default; every write action is opt-in and recorded as <code>mcp:&lt;name&gt;</code>.</p>
+      <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>claude mcp add garnison -- gsn mcp --allow pause,resume --name claude-code</pre></div>
+    </section>
+
+    <section class="chapter" id="cli">
+      <header><div class="eyebrow">CLI</div><h2>Every <code style="font-size:.8em;background:none">gsn</code> command</h2>
+        <p class="intro">Generated from the code, with an example for each command. <code>gsn</code> is the short alias of <code>garnison</code>; it speaks English or French (<code>GARNISON_LANG</code>, then <code>LANG</code>).</p></header>
+      <div class="filter"><label for="cli-filter" class="small muted">Filter</label><input id="cli-filter" type="search" placeholder="e.g. approve, secret, bench" autocomplete="off"><span id="cli-count" class="small muted"></span></div>
+      <div class="cmdgroup"><h3>Resources</h3><p class="small muted">Declare, inspect and version agents, tools, secrets and policies.</p>
+<article class="cmd" id="cmd-validate"><div class="sig"><h4><a href="#cmd-validate">gsn validate</a></h4><span class="what">Validate manifests without sending anything to the server.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn validate -f agents/<span class=c>          # line numbers and a suggested fix, nothing sent</span></pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>--filename</code>, <code>-f</code> (required)</td><td>YAML file or folder (repeatable). <code>-</code>: standard input.</td><td></td></tr><tr><td><code>--strict</code></td><td>Warnings count as errors.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-apply"><div class="sig"><h4><a href="#cmd-apply">gsn apply</a></h4><span class="what">Send the desired state to the control plane (create or update).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn apply -f agents/ --dry-run
+<span class="p">$ </span>gsn apply -f sentinel.yaml</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>--filename</code>, <code>-f</code> (required)</td><td>YAML file or folder (repeatable). <code>-</code>: standard input.</td><td></td></tr><tr><td><code>--dry-run</code></td><td>Validate on the server without saving anything.</td><td></td></tr><tr><td><code>--output</code>, <code>-o</code></td><td>json or yaml.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-get"><div class="sig"><h4><a href="#cmd-get">gsn get</a></h4><span class="what">List resources, or one resource by name (also: <code>gsn get runs</code>).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn get agents -o wide
+<span class="p">$ </span>gsn get runs
+<span class="p">$ </span>gsn get agent sentinel -o yaml</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>KIND</code> (required)</td><td>agents, tools, secrets, policies (or agent/name).</td><td></td></tr><tr><td><code>NAME</code></td><td>Name of a resource.</td><td></td></tr><tr><td><code>--selector</code>, <code>-l</code></td><td>Filtre de labels : cle=valeur,…</td><td></td></tr><tr><td><code>--output</code>, <code>-o</code></td><td>Format: table, wide, json or yaml.</td><td><code>table</code></td></tr><tr><td><code>--show-labels</code></td><td>Add a LABELS column.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-describe"><div class="sig"><h4><a href="#cmd-describe">gsn describe</a></h4><span class="what">Show a resource&#x27;s details: status, metadata and spec.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn describe agent sentinel<span class=c>      # effective permissions, risk, budget</span>
+<span class="p">$ </span>gsn describe tool gitea<span class=c>         # actions the server exposes</span></pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>KIND</code> (required)</td><td>agents, tools, secrets, policies (or agent/name).</td><td></td></tr><tr><td><code>NAME</code></td><td>Name of the resource.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-delete"><div class="sig"><h4><a href="#cmd-delete">gsn delete</a></h4><span class="what">Delete resources, by name or from manifests.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn delete agent old-watch
+<span class="p">$ </span>gsn delete -f agents/old.yaml</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>KIND</code></td><td>agents, tools, secrets, policies (or agent/name).</td><td></td></tr><tr><td><code>NAMES</code></td><td>Name(s) of the resources.</td><td></td></tr><tr><td><code>--filename</code>, <code>-f</code></td><td>Delete the resources described in these files.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-history"><div class="sig"><h4><a href="#cmd-history">gsn history</a></h4><span class="what">An agent&#x27;s revisions: when, by whom, which fields changed.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn history sentinel</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>AGENT</code> (required)</td><td>Nom de l&#x27;agent.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-diff"><div class="sig"><h4><a href="#cmd-diff">gsn diff</a></h4><span class="what">Differences between two revisions of an agent (configuration and instructions).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn diff sentinel 3 4</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>AGENT</code> (required)</td><td>Nom de l&#x27;agent.</td><td></td></tr><tr><td><code>A</code> (required)</td><td>Starting revision.</td><td></td></tr><tr><td><code>B</code></td><td>Target revision (default: the latest).</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-rollback"><div class="sig"><h4><a href="#cmd-rollback">gsn rollback</a></h4><span class="what">Go back to a revision&#x27;s content (creates a new revision, nothing is erased).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn rollback sentinel --to 3</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>AGENT</code> (required)</td><td>Nom de l&#x27;agent.</td><td></td></tr><tr><td><code>--to</code> (required)</td><td>Revision to restore.</td><td></td></tr></tbody></table></div></details></article>
+</div>
+<div class="cmdgroup"><h3>Runs</h3><p class="small muted">Start, follow, cancel and resume agent runs.</p>
+<article class="cmd" id="cmd-run"><div class="sig"><h4><a href="#cmd-run">gsn run</a></h4><span class="what">Start an agent run right now.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn run sentinel -f
+<span class="p">$ </span>gsn run sentinel -i &quot;Only check the disks&quot; -f</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>AGENT</code> (required)</td><td>Name of the agent to run.</td><td></td></tr><tr><td><code>--input</code>, <code>-i</code></td><td>Instruction for this run (otherwise its task).</td><td></td></tr><tr><td><code>--follow</code>, <code>-f</code></td><td>Follow the run until it ends.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-logs"><div class="sig"><h4><a href="#cmd-logs">gsn logs</a></h4><span class="what">Show a run&#x27;s events and result.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn logs sentinel -f<span class=c>            # latest run of the agent</span>
+<span class="p">$ </span>gsn logs 128</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>TARGET</code> (required)</td><td>Agent name (latest run) or run number (#12 or 12).</td><td></td></tr><tr><td><code>--follow</code>, <code>-f</code></td><td>Follow the run until it ends.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-cancel"><div class="sig"><h4><a href="#cmd-cancel">gsn cancel</a></h4><span class="what">Cancel a run that has not started yet.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn cancel 131</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>RUN_ID</code> (required)</td><td>Number of the queued run.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-checkpoints"><div class="sig"><h4><a href="#cmd-checkpoints">gsn checkpoints</a></h4><span class="what">A run&#x27;s checkpoints: what it can resume from (gsn resume &lt;agent&gt; --from N).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn checkpoints 56</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>RUN</code> (required)</td><td>Run number.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-pause"><div class="sig"><h4><a href="#cmd-pause">gsn pause</a></h4><span class="what">Pause an agent: its container is removed, no run starts.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn pause sentinel
+<span class="p">$ </span>gsn pause --all --reason &quot;incident&quot;<span class=c>   # emergency stop</span></pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>AGENT</code></td><td>Nom de l&#x27;agent.</td><td></td></tr><tr><td><code>--all</code></td><td>Emergency stop: every agent, right now.</td><td></td></tr><tr><td><code>--reason</code></td><td>Reason (recorded in the audit log).</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-resume"><div class="sig"><h4><a href="#cmd-resume">gsn resume</a></h4><span class="what">Resume a paused agent, or resume a run from a checkpoint (--from).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn resume sentinel
+<span class="p">$ </span>gsn resume sentinel --from 2 --run 56<span class=c>   # from a checkpoint</span>
+<span class="p">$ </span>gsn resume --all</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>AGENT</code></td><td>Nom de l&#x27;agent.</td><td></td></tr><tr><td><code>--all</code></td><td>Resume all paused agents.</td><td></td></tr><tr><td><code>--from</code></td><td>Resume a run from this checkpoint (gsn checkpoints).</td><td></td></tr><tr><td><code>--run</code></td><td>Run to resume (default: the latest with a checkpoint).</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-invoke"><div class="sig"><h4><a href="#cmd-invoke">gsn invoke</a></h4><span class="what">Invoke an agent the way an API client would (sync by default).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn invoke resumeur-local &quot;Summarize: …&quot;
+<span class="p">$ </span>gsn invoke watch &quot;Quick report&quot; --async</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>AGENT</code> (required)</td><td>Nom de l&#x27;agent.</td><td></td></tr><tr><td><code>TEXT</code> (required)</td><td>Request passed to the agent.</td><td></td></tr><tr><td><code>--async</code></td><td>Don&#x27;t wait for the result.</td><td></td></tr><tr><td><code>--webhook</code></td><td>URL that will receive the result.</td><td></td></tr><tr><td><code>--timeout</code></td><td>Attente maximale (s).</td><td><code>120</code></td></tr><tr><td><code>--output</code>, <code>-o</code></td><td>text or json.</td><td><code>text</code></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-calls"><div class="sig"><h4><a href="#cmd-calls">gsn calls</a></h4><span class="what">Tool calls seen by the MCP gateway (accepted and denied).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn calls --agent sentinel --denied</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>--agent</code>, <code>-a</code></td><td>Filter by agent.</td><td></td></tr><tr><td><code>--denied</code></td><td>Only denied calls.</td><td></td></tr><tr><td><code>--limit</code>, <code>-n</code></td><td>Nombre maximal d&#x27;appels.</td><td><code>30</code></td></tr></tbody></table></div></details></article>
+</div>
+<div class="cmdgroup"><h3>Approvals</h3><p class="small muted">Decide on the actions that wait for a human.</p>
+<article class="cmd" id="cmd-approvals"><div class="sig"><h4><a href="#cmd-approvals">gsn approvals</a></h4><span class="what">Actions waiting for a human decision (approval.required_for).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn approvals
+<span class="p">$ </span>gsn approvals --all -o json</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>--all</code></td><td>All of them, not only pending ones.</td><td></td></tr><tr><td><code>--agent</code>, <code>-a</code></td><td></td><td></td></tr><tr><td><code>--output</code>, <code>-o</code></td><td>table or json.</td><td><code>table</code></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-approve"><div class="sig"><h4><a href="#cmd-approve">gsn approve</a></h4><span class="what">Approve a request: the action is sent immediately, with exactly the arguments shown.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn approve 12 -m &quot;ok&quot;</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>APPROVAL_ID</code> (required)</td><td>Request number (gsn approvals).</td><td></td></tr><tr><td><code>--comment</code>, <code>-m</code></td><td></td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-deny"><div class="sig"><h4><a href="#cmd-deny">gsn deny</a></h4><span class="what">Deny a request: the agent receives the denial (and the reason) and continues without the action.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn deny 12 --reason &quot;not tonight&quot;</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>APPROVAL_ID</code> (required)</td><td>Request number (gsn approvals).</td><td></td></tr><tr><td><code>--reason</code>, <code>-r</code></td><td>Passed to the agent.</td><td></td></tr></tbody></table></div></details></article>
+</div>
+<div class="cmdgroup"><h3>Models</h3><p class="small muted">Switch models without redeploying, compare them on a task.</p>
+<article class="cmd" id="cmd-set-model"><div class="sig"><h4><a href="#cmd-set-model">gsn set model</a></h4><span class="what">Change an agent&#x27;s model from the next turn, without recreating its container.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn set model sentinel ollama/qwen2.5:3b
+<span class="p">$ </span>gsn set model sentinel openai/gpt-5-mini --secret openai-key
+<span class="p">$ </span>gsn set model sentinel --reset</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>AGENT</code> (required)</td><td>Nom de l&#x27;agent.</td><td></td></tr><tr><td><code>MODEL</code></td><td>provider/model, e.g. ollama/qwen2.5:3b or anthropic/claude-sonnet-5-5.</td><td></td></tr><tr><td><code>--secret</code></td><td>Key secret (otherwise: inherited from the same provider).</td><td></td></tr><tr><td><code>--base-url</code></td><td>Provider URL (Ollama, vLLM).</td><td></td></tr><tr><td><code>--reset</code></td><td>Go back to the manifest&#x27;s model.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-bench"><div class="sig"><h4><a href="#cmd-bench">gsn bench</a></h4><span class="what">Have several models do the same task and pick the cheapest one that succeeds.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn bench sentinel --task task.yaml \
+    --models anthropic/claude-haiku-5-5,ollama/qwen2.5:3b --json results.json</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>AGENT</code> (required)</td><td>Name of the agent that does the task.</td><td></td></tr><tr><td><code>--models</code> (required)</td><td>Comma-separated models, e.g. ollama/qwen2.5:3b,anthropic/claude-haiku-5-5.</td><td></td></tr><tr><td><code>--task</code> (required)</td><td>YAML file: input, and expect (contains, notContains, regex, maxToolCalls).</td><td></td></tr><tr><td><code>--json</code></td><td>Write the results as JSON to this file.</td><td></td></tr><tr><td><code>--wait</code>, <code>--no-wait</code></td><td>Wait for the end and print the table.</td><td></td></tr><tr><td><code>--timeout</code></td><td>Attente maximale (secondes).</td><td><code>3600</code></td></tr></tbody></table></div></details></article>
+</div>
+<div class="cmdgroup"><h3>Catalogue</h3><p class="small muted">Install ready-made agents, check your own templates.</p>
+<article class="cmd" id="cmd-template-list"><div class="sig"><h4><a href="#cmd-template-list">gsn template list</a></h4><span class="what">List the server&#x27;s templates, installed or not, and their prerequisites.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn template list</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>--json</code></td><td>Sortie JSON.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-template-install"><div class="sig"><h4><a href="#cmd-template-install">gsn template install</a></h4><span class="what">Install a template: <code>gsn template install veille-gitea --set GITEA_HOST=https://…</code>.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn template install resumeur-local
+<span class="p">$ </span>gsn template install veille-gitea --set GITEA_HOST=https://git.example.org
+<span class="p">$ </span>gsn template install ./my-template --dry-run</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>NAME</code> (required)</td><td>Name of a template on the server, or a local folder.</td><td></td></tr><tr><td><code>--set</code></td><td>Setting NAME=value (repeatable).</td><td></td></tr><tr><td><code>--dry-run</code></td><td>Validate without installing anything.</td><td></td></tr><tr><td><code>--force</code></td><td>Replace existing resources with the same name.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-template-check"><div class="sig"><h4><a href="#cmd-template-check">gsn template check</a></h4><span class="what">Check templates (card, README, settings, manifests) without a server: for CI.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn template check templates/</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>PATHS</code> (required)</td><td>Template folder(s), or templates/.</td><td></td></tr></tbody></table></div></details></article>
+</div>
+<div class="cmdgroup"><h3>Secrets</h3><p class="small muted">Encrypted values, never shown again.</p>
+<article class="cmd" id="cmd-secret-create"><div class="sig"><h4><a href="#cmd-secret-create">gsn secret create</a></h4><span class="what">Create a secret and encrypt its value in Garnison (hidden input by default).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn secret create anthropic-key<span class=c>          # hidden input</span>
+<span class="p">$ </span>echo -n &quot;$TOKEN&quot; | gsn secret create gitea-token --stdin</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>NAME</code> (required)</td><td>Secret name, for example <code>anthropic-key</code>.</td><td></td></tr><tr><td><code>--stdin</code></td><td>Read the value from standard input.</td><td></td></tr><tr><td><code>--from-env</code></td><td>Read the value from this environment variable.</td><td></td></tr><tr><td><code>--description</code>, <code>-d</code></td><td></td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-secret-rotate"><div class="sig"><h4><a href="#cmd-secret-rotate">gsn secret rotate</a></h4><span class="what">Replace a secret&#x27;s value; the gateways use it immediately, without a restart.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn secret rotate anthropic-key</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>NAME</code> (required)</td><td>Secret name.</td><td></td></tr><tr><td><code>--stdin</code></td><td>Read the value from standard input.</td><td></td></tr><tr><td><code>--from-env</code></td><td>Read the value from this environment variable.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-secret-list"><div class="sig"><h4><a href="#cmd-secret-list">gsn secret list</a></h4><span class="what">List secrets: source, value version, last rotation (never the value).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn secret list</pre></div></article>
+</div>
+<div class="cmdgroup"><h3>API clients</h3><p class="small muted">Keys for applications that invoke agents.</p>
+<article class="cmd" id="cmd-apikey-create"><div class="sig"><h4><a href="#cmd-apikey-create">gsn apikey create</a></h4><span class="what">Create an API client&#x27;s key (shown only once).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn apikey create n8n --agents watch --rate 10/m --quota 200/d \
+    --webhook-allow https://n8n.example.org/ --save ~/.garnison/n8n.env</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>NAME</code> (required)</td><td>Client name, e.g. n8n.</td><td></td></tr><tr><td><code>--agents</code></td><td>Allowed agents, comma-separated (default: all).</td><td></td></tr><tr><td><code>--webhook-allow</code></td><td>Allowed webhook URL prefix (repeatable).</td><td></td></tr><tr><td><code>--rate</code></td><td>Maximum rate, e.g. 10/m.</td><td><code>10/m</code></td></tr><tr><td><code>--quota</code></td><td>Invocations per day, e.g. 200/d.</td><td><code>200/d</code></td></tr><tr><td><code>--save</code></td><td>Write the key to this file (600) instead of printing it.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-apikey-list"><div class="sig"><h4><a href="#cmd-apikey-list">gsn apikey list</a></h4><span class="what">API clients: allowed agents, limits, today&#x27;s usage (never the key).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn apikey list</pre></div></article>
+<article class="cmd" id="cmd-apikey-rotate"><div class="sig"><h4><a href="#cmd-apikey-rotate">gsn apikey rotate</a></h4><span class="what">Replace a client&#x27;s key (and webhook secret); the old one stops working immediately.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn apikey rotate n8n</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>NAME</code> (required)</td><td>Client name.</td><td></td></tr><tr><td><code>--agents</code></td><td>Allowed agents, comma-separated (default: all).</td><td></td></tr><tr><td><code>--webhook-allow</code></td><td>Allowed webhook URL prefix (repeatable).</td><td></td></tr><tr><td><code>--rate</code></td><td>Maximum rate, e.g. 10/m.</td><td><code>10/m</code></td></tr><tr><td><code>--quota</code></td><td>Invocations per day, e.g. 200/d.</td><td><code>200/d</code></td></tr><tr><td><code>--save</code></td><td>Write the key to this file (600) instead of printing it.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-apikey-revoke"><div class="sig"><h4><a href="#cmd-apikey-revoke">gsn apikey revoke</a></h4><span class="what">Revoke a client&#x27;s key: its calls are denied immediately.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn apikey revoke n8n</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>NAME</code> (required)</td><td>Client name.</td><td></td></tr></tbody></table></div></details></article>
+</div>
+<div class="cmdgroup"><h3>Audit</h3><p class="small muted">Who did what, when, for how much.</p>
+<article class="cmd" id="cmd-audit"><div class="sig"><h4><a href="#cmd-audit">gsn audit</a></h4><span class="what">Audit log: who did what, when, for how much (append-only, hash-chained).</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn audit --since 24h
+<span class="p">$ </span>gsn audit sentinel --kind tool -o csv &gt; tools.csv
+<span class="p">$ </span>gsn audit verify</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>TARGET</code></td><td>Agent name, or <code>verify</code> to check the chain.</td><td></td></tr><tr><td><code>--since</code>, <code>-s</code></td><td>Period: 24h, 7d, or an ISO date.</td><td><code>24h</code></td></tr><tr><td><code>--kind</code>, <code>-k</code></td><td>Event type: model, tool, run, resource…</td><td></td></tr><tr><td><code>--run</code></td><td>Seulement ce run.</td><td></td></tr><tr><td><code>--output</code>, <code>-o</code></td><td>table, json or csv.</td><td><code>table</code></td></tr><tr><td><code>--limit</code>, <code>-n</code></td><td></td><td><code>1000</code></td></tr></tbody></table></div></details></article>
+</div>
+<div class="cmdgroup"><h3>Connection</h3><p class="small muted">Contexts (server URL + token) and version.</p>
+<article class="cmd" id="cmd-config-set-context"><div class="sig"><h4><a href="#cmd-config-set-context">gsn config set-context</a></h4><span class="what">Create or modify a context.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn config set-context home --url http://100.64.0.10:8740 --token &quot;$TOKEN&quot; --use</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>NAME</code> (required)</td><td>Context name, for example <code>moses</code>.</td><td></td></tr><tr><td><code>--url</code></td><td>API URL, for example http://host:8740.</td><td></td></tr><tr><td><code>--token</code></td><td>Jeton d&#x27;administration.</td><td></td></tr><tr><td><code>--use</code></td><td>Make it the current context.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-config-use-context"><div class="sig"><h4><a href="#cmd-config-use-context">gsn config use-context</a></h4><span class="what">Change the current context.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn config use-context home</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>NAME</code> (required)</td><td>Context name.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-config-get-contexts"><div class="sig"><h4><a href="#cmd-config-get-contexts">gsn config get-contexts</a></h4><span class="what">List the contexts.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn config get-contexts</pre></div></article>
+<article class="cmd" id="cmd-config-current-context"><div class="sig"><h4><a href="#cmd-config-current-context">gsn config current-context</a></h4><span class="what">Show the current context.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn config current-context</pre></div></article>
+<article class="cmd" id="cmd-config-delete-context"><div class="sig"><h4><a href="#cmd-config-delete-context">gsn config delete-context</a></h4><span class="what">Delete a context.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn config delete-context old</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>NAME</code> (required)</td><td>Context name.</td><td></td></tr></tbody></table></div></details></article>
+<article class="cmd" id="cmd-version"><div class="sig"><h4><a href="#cmd-version">gsn version</a></h4><span class="what">Show the Garnison version.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn version --server</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>--server</code></td><td>Also query the server.</td><td></td></tr></tbody></table></div></details></article>
+</div>
+<div class="cmdgroup"><h3>Assistants</h3><p class="small muted">Drive Garnison from Claude or any MCP client.</p>
+<article class="cmd" id="cmd-mcp"><div class="sig"><h4><a href="#cmd-mcp">gsn mcp</a></h4><span class="what">Expose Garnison as an MCP server (stdio), for Claude Desktop, Claude Code, etc.</span></div><div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>claude mcp add garnison -- gsn mcp --allow pause,resume --name claude-code</pre></div><details><summary>Arguments and options</summary><div class="table-wrap"><table><thead><tr><th>Argument / option</th><th>Role</th><th>Default</th></tr></thead><tbody><tr><td><code>--allow</code></td><td>Allowed write actions, comma-separated: pause, resume, run, approve, deny. Default: read-only.</td><td></td></tr><tr><td><code>--name</code></td><td>Actor name in the audit log (mcp:&lt;name&gt;).</td><td><code>client</code></td></tr></tbody></table></div></details></article>
+</div>
+    </section>
+
+    <section class="chapter" id="reference">
+      <header><div class="eyebrow">Reference</div><h2>YAML fields</h2>
+        <p class="intro">Every field of every resource, generated from the code. Validation errors point to the line and suggest a fix.</p></header>
+      <div class="term"><span class="label">yaml</span><pre>apiVersion: garnison.dev/v1
+kind: Agent        # Agent | Tool | Secret | Policy
+metadata:
+  name: my-agent
+spec: …</pre></div>
+<details class="ref" open><summary>Agent</summary><div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">agent.spec</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>model</code></td><td>Model</td><td><b>required</b></td><td>Model used, always called through the model gateway.</td></tr><tr><td><code>prompt</code></td><td>Prompt</td><td><b>required</b></td><td>The agent&#x27;s system instructions (text or file).</td></tr><tr><td><code>runtime</code></td><td>Runtime</td><td>–</td><td>The agent&#x27;s container: image, resources, network.</td></tr><tr><td><code>tools</code></td><td>list of ToolGrant</td><td>–</td><td>Granted tools, action by action. Everything else is denied.</td></tr><tr><td><code>limits</code></td><td>Limits</td><td>–</td><td>Run guardrails and daily budget.</td></tr><tr><td><code>trigger</code></td><td>Trigger</td><td>–</td><td>Automatic trigger (cron).</td></tr><tr><td><code>checkpoint</code></td><td>Checkpoint</td><td>–</td><td>State backup to resume after an interruption.</td></tr><tr><td><code>approval</code></td><td>Approval</td><td>–</td><td>Actions that wait for a human decision.</td></tr><tr><td><code>publicStatus</code></td><td>PublicStatus</td><td>–</td><td>Publication on the public status page (off by default).</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">agent.spec.model</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>provider</code></td><td><code>anthropic</code> | <code>openai</code> | <code>ollama</code> | <code>vllm</code></td><td><b>required</b></td><td><code>anthropic</code>, <code>openai</code>, <code>ollama</code> or <code>vllm</code> (OpenAI-compatible through baseUrl).</td></tr><tr><td><code>name</code></td><td>text</td><td><b>required</b></td><td>The model&#x27;s identifier at the provider, e.g. <code>claude-haiku-5-5</code>.</td></tr><tr><td><code>secretRef</code></td><td>text</td><td>–</td><td>Secret holding the provider key (never seen by the agent).</td></tr><tr><td><code>baseUrl</code></td><td>text</td><td>–</td><td>URL of an OpenAI-compatible provider or of an Ollama.</td></tr><tr><td><code>fallback</code></td><td>list of ModelRef</td><td>–</td><td>Fallback models, tried in order: <code>provider/model</code> or an object (provider, name, secretRef, baseUrl). Switches on error, timeout, rejected key, or daily budget reached (free fallback only).</td></tr><tr><td><code>fallbackRetryAfter</code></td><td>integer</td><td><code>300</code></td><td>Seconds before retrying the main model after a switch.</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">agent.spec.model.fallback</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>provider</code></td><td><code>anthropic</code> | <code>openai</code> | <code>ollama</code> | <code>vllm</code></td><td><b>required</b></td><td>Provider of the fallback model.</td></tr><tr><td><code>name</code></td><td>text</td><td><b>required</b></td><td>Identifier of the fallback model.</td></tr><tr><td><code>secretRef</code></td><td>text</td><td>–</td><td>Secret holding the fallback provider&#x27;s key.</td></tr><tr><td><code>baseUrl</code></td><td>text</td><td>–</td><td>URL of the fallback provider (Ollama, vLLM, OpenAI-compatible).</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">agent.spec.prompt</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>file</code></td><td>text</td><td>–</td><td>Path to an instructions file (relative to the manifest).</td></tr><tr><td><code>text</code></td><td>text</td><td>–</td><td>Inline instructions.</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">agent.spec.runtime</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>image</code></td><td>text</td><td><code>garnison/runtime-python:0.7</code></td><td>Agent runtime image.</td></tr><tr><td><code>cpu</code></td><td>number</td><td><code>1.0</code></td><td>CPU share (e.g. <code>0.5</code>).</td></tr><tr><td><code>memory</code></td><td>integer</td><td><code>536870912</code></td><td>Maximum memory (e.g. <code>256Mi</code>).</td></tr><tr><td><code>network</code></td><td><code>none</code> | <code>restricted</code> | <code>open</code></td><td><code>restricted</code></td><td><code>restricted</code> (API and gateways only), <code>open</code> or <code>none</code>.</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">agent.spec.tools</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>ref</code></td><td>text</td><td><b>required</b></td><td>Name of the Tool.</td></tr><tr><td><code>actions</code></td><td>list of text</td><td><b>required</b></td><td>Granted actions (names exposed by the MCP server).</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">agent.spec.limits</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>maxTokensPerRun</code></td><td>integer</td><td>–</td><td>Maximum tokens per run (input + output). Default: 200,000.</td></tr><tr><td><code>maxCostPerDay</code></td><td>Money</td><td>–</td><td>Daily spending cap, e.g. <code>0.50 EUR</code>; paused when exceeded.</td></tr><tr><td><code>timeout</code></td><td>timedelta</td><td>–</td><td>Maximum run duration, e.g. <code>10m</code> (excluding approval waits).</td></tr><tr><td><code>maxToolCallsPerRun</code></td><td>integer</td><td>–</td><td>Maximum tool calls per run. Default: 50.</td></tr><tr><td><code>maxRepeatedCalls</code></td><td>integer</td><td>–</td><td>Same tool + same arguments: stop at the Nth call. Default: 3.</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">agent.spec.trigger</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>schedule</code></td><td>text</td><td>–</td><td>Cron expression (GARNISON_TIMEZONE time zone), e.g. <code>0 7 * * *</code>.</td></tr><tr><td><code>webhook</code></td><td>boolean</td><td><code>False</code></td><td>Reserved.</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">agent.spec.checkpoint</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>every</code></td><td><code>tool_call</code> | <code>step</code> | <code>manual</code></td><td><code>tool_call</code></td><td><code>tool_call</code>, <code>step</code> or <code>manual</code> (no automatic resume).</td></tr><tr><td><code>retain</code></td><td>integer</td><td><code>10</code></td><td>Number of checkpoints kept per run.</td></tr><tr><td><code>maxResumes</code></td><td>integer</td><td><code>3</code></td><td>Maximum automatic resumes of an interrupted run.</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">agent.spec.approval</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>required_for</code></td><td>list of text</td><td>–</td><td>Actions that require approval (must be granted in tools).</td></tr><tr><td><code>timeout</code></td><td>timedelta</td><td>–</td><td>Decision timeout; after it, denied. Default: 1h.</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">agent.spec.publicStatus</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>enabled</code></td><td>boolean</td><td><code>False</code></td><td>Shows the agent on <code>/status</code>. Default: no.</td></tr><tr><td><code>name</code></td><td>text</td><td>–</td><td>Publicly displayed name (required if published; the internal name never appears).</td></tr><tr><td><code>description</code></td><td>text</td><td>–</td><td>Short public description (200 characters).</td></tr></tbody></table></div></div></details>
+<details class="ref"><summary>Tool</summary><div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">tool.spec</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>type</code></td><td><code>mcp</code></td><td><b>required</b></td><td>Always <code>mcp</code>.</td></tr><tr><td><code>transport</code></td><td><code>http</code> | <code>stdio</code></td><td><b>required</b></td><td><code>http</code> (HTTP MCP server) or <code>stdio</code> (started in the MCP bridge).</td></tr><tr><td><code>url</code></td><td>text</td><td>–</td><td>External MCP server already running (otherwise image or command).</td></tr><tr><td><code>image</code></td><td>text</td><td>–</td><td>Image of an HTTP MCP server started and managed by Garnison.</td></tr><tr><td><code>port</code></td><td>integer</td><td><code>8000</code></td><td>Port of the managed MCP server.</td></tr><tr><td><code>path</code></td><td>text</td><td><code>/mcp</code></td><td>MCP path of the managed server.</td></tr><tr><td><code>command</code></td><td>list of text</td><td>–</td><td>Server command (stdio, or an override of the image&#x27;s).</td></tr><tr><td><code>env</code></td><td>mapping</td><td>–</td><td>Server environment variables (no secrets here: secretRef).</td></tr><tr><td><code>mounts</code></td><td>list of Mount</td><td>–</td><td>Mounted host folders, always read-only.</td></tr><tr><td><code>secretRef</code></td><td>text</td><td>–</td><td>Secret added by the MCP gateway (Authorization: Bearer).</td></tr><tr><td><code>allowedAgents</code></td><td>AllowedAgents</td><td>–</td><td>Agents allowed to request this tool (by labels).</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">tool.spec.mounts</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>hostPath</code></td><td>text</td><td><b>required</b></td><td>Folder on the host machine.</td></tr><tr><td><code>path</code></td><td>text</td><td><b>required</b></td><td>Path inside the MCP server&#x27;s container.</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">tool.spec.allowedAgents</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>selector</code></td><td>mapping</td><td>–</td><td>Labels the agent must have.</td></tr></tbody></table></div></div></details>
+<details class="ref"><summary>Secret</summary><div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">secret.spec</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>source</code></td><td>SecretSource</td><td><b>required</b></td><td>Where the value comes from.</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">secret.spec.source</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>store</code></td><td>boolean</td><td><code>False</code></td><td>Value encrypted in Garnison (<code>gsn secret create</code>). Recommended.</td></tr><tr><td><code>env</code></td><td>text</td><td>–</td><td>Gateways&#x27; environment variable.</td></tr><tr><td><code>file</code></td><td>text</td><td>–</td><td>File read by the gateways.</td></tr><tr><td><code>value</code></td><td>–</td><td>–</td><td>Forbidden: a value is never written in a manifest.</td></tr></tbody></table></div></div></details>
+<details class="ref"><summary>Policy</summary><div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">policy.spec</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>selector</code></td><td>mapping</td><td>–</td><td>Targeted agents (by labels; empty = all).</td></tr><tr><td><code>models</code></td><td>ModelRules</td><td>–</td><td>Allowed models.</td></tr><tr><td><code>tools</code></td><td>ToolRules</td><td>–</td><td>Denied actions, whatever the agent.</td></tr><tr><td><code>limits</code></td><td>Limits</td><td>–</td><td>Enforced caps (the most restrictive wins).</td></tr><tr><td><code>network</code></td><td>list of <code>none</code> | <code>restricted</code> | <code>open</code></td><td>–</td><td>Allowed network modes.</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">policy.spec.models</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>allow</code></td><td>list of text</td><td><b>required</b></td><td>Allowed models, <code>provider/name</code> (<code>*</code> wildcards accepted).</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">policy.spec.tools</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>deny</code></td><td>list of ToolDeny</td><td>–</td><td>Denied actions.</td></tr></tbody></table></div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">policy.spec.tools.deny</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>ref</code></td><td>text</td><td><b>required</b></td><td>Name of the Tool.</td></tr><tr><td><code>actions</code></td><td>list of text</td><td><b>required</b></td><td>Denied actions.</td></tr></tbody></table></div></div></details>
+<details class="ref"><summary>metadata (every resource)</summary><div><h4 style="margin:16px 0 8px;font:500 15px var(--font-mono)">metadata</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>name</code></td><td>text</td><td><b>required</b></td><td>Unique name within its kind: lowercase letters, digits and <code>-</code> (63 characters).</td></tr><tr><td><code>labels</code></td><td>mapping</td><td>–</td><td>Free-form labels, used by selectors (<code>allowedAgents</code>, Policy).</td></tr><tr><td><code>description</code></td><td>text</td><td>–</td><td>Free-form description, shown by <code>gsn describe</code>.</td></tr></tbody></table></div></div></details>
+    </section>
+
+    <section class="chapter" id="http">
+      <header><div class="eyebrow">Reference</div><h2>HTTP API</h2>
+        <p class="intro">Every route, generated from the code. The full OpenAPI specification is served at <code>/docs</code> on your server. Error messages follow <code>Accept-Language</code>.</p></header>
+      <div class="filter"><label for="api-filter" class="small muted">Filter</label><input id="api-filter" type="search" placeholder="e.g. runs, approvals, templates" autocomplete="off"><span id="api-count" class="small muted"></span></div>
+      <div class="table-wrap"><table id="api-table"><thead><tr><th>Method</th><th>Path</th><th>Access</th><th>Role</th></tr></thead><tbody><tr><td>POST</td><td><code>/v1/apply</code></td><td>admin</td><td>Apply YAML manifests (<code>?dryRun=true</code>: validation only).</td></tr><tr><td>POST</td><td><code>/v1/agents/{name}/runs</code></td><td>admin</td><td>Start a manual run.</td></tr><tr><td>POST</td><td><code>/v1/agents/pause-all</code></td><td>admin</td><td>Emergency stop: every agent paused. The reconciler immediately removes their containers and closes running runs; queued runs are cancelled.</td></tr><tr><td>POST</td><td><code>/v1/agents/resume-all</code></td><td>admin</td><td>Resume all paused agents.</td></tr><tr><td>POST</td><td><code>/v1/agents/{name}/pause</code></td><td>admin</td><td>Pause an agent (container stopped immediately).</td></tr><tr><td>POST</td><td><code>/v1/agents/{name}/resume</code></td><td>admin</td><td>Resume an agent; <code>?from=N&amp;run=R</code> resumes a run from a checkpoint.</td></tr><tr><td>GET</td><td><code>/v1/tool-calls</code></td><td>admin</td><td>Tool calls seen by the MCP gateway.</td></tr><tr><td>GET</td><td><code>/v1/runs</code></td><td>admin</td><td>List of runs (<code>?agent=</code>).</td></tr><tr><td>GET</td><td><code>/v1/runs/{run_id}</code></td><td>admin</td><td>Details of a run.</td></tr><tr><td>GET</td><td><code>/v1/runs/{run_id}/events</code></td><td>admin</td><td>A run&#x27;s action log (<code>?after=</code> for what follows).</td></tr><tr><td>POST</td><td><code>/v1/runs/{run_id}/cancel</code></td><td>admin</td><td>Cancel a queued run.</td></tr><tr><td>POST</td><td><code>/v1/agent/runs/next</code></td><td>agent</td><td>Long polling (<code>wait</code> seconds): a run created during the wait (chat message, manual run) is picked up immediately, without waiting for the next poll.</td></tr><tr><td>POST</td><td><code>/v1/agent/runs/{run_id}/checkpoint</code></td><td>agent</td><td>The worker saves a checkpoint.</td></tr><tr><td>GET</td><td><code>/v1/runs/{run_id}/checkpoints</code></td><td>admin</td><td>A run&#x27;s checkpoints.</td></tr><tr><td>POST</td><td><code>/v1/agent/runs/{run_id}/events</code></td><td>agent</td><td>The worker sends events.</td></tr><tr><td>POST</td><td><code>/v1/agent/runs/{run_id}/finish</code></td><td>agent</td><td>The worker closes the run (result, usage).</td></tr><tr><td>GET</td><td><code>/v1/audit/verify</code></td><td>admin</td><td>Verify the audit log&#x27;s hash chain.</td></tr><tr><td>GET</td><td><code>/v1/audit</code></td><td>admin</td><td>Audit log (<code>?agent=&amp;kind=&amp;since=&amp;run=&amp;format=csv|json</code>).</td></tr><tr><td>POST</td><td><code>/v1/secrets/{name}/value</code></td><td>admin</td><td>Create or rotate a secret&#x27;s encrypted value.</td></tr><tr><td>POST</td><td><code>/v1/agent/mcp-token</code></td><td>agent</td><td>Agent&#x27;s short-lived MCP token (legacy route, see /v1/agent/tokens).</td></tr><tr><td>POST</td><td><code>/v1/agent/tokens</code></td><td>agent</td><td>The agent&#x27;s short-lived tokens: MCP gateway and model gateway.</td></tr><tr><td>GET</td><td><code>/v1/tools/{name}/catalog</code></td><td>admin</td><td>Actions exposed by an MCP server, and who has access.</td></tr><tr><td>GET</td><td><code>/v1/agent/approval-tools</code></td><td>agent</td><td>Definitions of approval-gated actions: agentgateway hides them from the agent (it cannot call them), yet the runtime must offer them to the model.</td></tr><tr><td>POST</td><td><code>/v1/agent/runs/{run_id}/approvals</code></td><td>agent</td><td>The runtime requests an approval (exact arguments).</td></tr><tr><td>GET</td><td><code>/v1/agent/approvals/{approval_id}</code></td><td>agent</td><td>The runtime follows an approval request.</td></tr><tr><td>GET</td><td><code>/v1/approvals</code></td><td>admin</td><td>Approval requests (<code>?status=pending|all</code>).</td></tr><tr><td>POST</td><td><code>/v1/approvals/{approval_id}/approve</code></td><td>admin</td><td>Approve: Garnison executes the approved call.</td></tr><tr><td>POST</td><td><code>/v1/approvals/{approval_id}/deny</code></td><td>admin</td><td>Deny (the reason is passed to the agent).</td></tr><tr><td>POST</td><td><code>/v1/agents/{name}/invoke</code></td><td>admin or API key</td><td>Invoke an agent (<code>mode: sync|async</code>, <code>webhook</code>).</td></tr><tr><td>GET</td><td><code>/v1/invocations/{run_id}</code></td><td>admin or API key</td><td>Follow an invocation (a client only sees its own).</td></tr><tr><td>POST</td><td><code>/v1/chat/completions</code></td><td>admin or API key</td><td>OpenAI-compatible: <code>model: &quot;agent/&lt;name&gt;&quot;</code>. Not streamed; the response is the output of the agent&#x27;s run.</td></tr><tr><td>POST</td><td><code>/v1/api-clients</code></td><td>admin</td><td>Create or rotate an API client&#x27;s key (shown once).</td></tr><tr><td>GET</td><td><code>/v1/api-clients</code></td><td>admin</td><td>API clients, limits and today&#x27;s usage.</td></tr><tr><td>DELETE</td><td><code>/v1/api-clients/{name}</code></td><td>admin</td><td>Revoke an API client.</td></tr><tr><td>POST</td><td><code>/v1/session</code></td><td>public</td><td>Open a dashboard session (admin token → cookie).</td></tr><tr><td>GET</td><td><code>/v1/session</code></td><td>public</td><td>Is a session open?</td></tr><tr><td>DELETE</td><td><code>/v1/session</code></td><td>public</td><td>Close the session.</td></tr><tr><td>GET</td><td><code>/v1/access-map</code></td><td>admin</td><td>Who can call what: agents × tools, with the granted, denied and approval-gated actions.</td></tr><tr><td>GET</td><td><code>/v1/events</code></td><td>admin</td><td>Server-Sent Events: every new audit event, live (the dashboard&#x27;s live feed). <code>after</code> resumes after an id; by default, only new ones.</td></tr><tr><td>GET</td><td><code>/v1/overview</code></td><td>admin</td><td>Overview indicators of the dashboard.</td></tr><tr><td>GET</td><td><code>/v1/agents/{name}/revisions</code></td><td>admin</td><td>An agent&#x27;s revision history (newest first), changed fields.</td></tr><tr><td>GET</td><td><code>/v1/agents/{name}/revisions/{revision}</code></td><td>admin</td><td>Full manifest of a revision.</td></tr><tr><td>POST</td><td><code>/v1/agents/{name}/rollback</code></td><td>admin</td><td>Go back to a revision&#x27;s content: creates a NEW revision identical to it.</td></tr><tr><td>POST</td><td><code>/v1/agents/{name}/sessions</code></td><td>admin</td><td>Open a conversation with an agent.</td></tr><tr><td>GET</td><td><code>/v1/agents/{name}/sessions</code></td><td>admin</td><td>An agent&#x27;s conversations, newest first.</td></tr><tr><td>GET</td><td><code>/v1/sessions/{sid}</code></td><td>admin</td><td>A conversation: its turns (message, status, cost) and their events.</td></tr><tr><td>POST</td><td><code>/v1/sessions/{sid}/messages</code></td><td>admin</td><td>Send a message: a chat run of the agent, under its usual rules.</td></tr><tr><td>GET</td><td><code>/v1/sessions/{sid}/stream</code></td><td>admin</td><td>SSE: the conversation&#x27;s events, live (after the <code>after</code> event).</td></tr><tr><td>DELETE</td><td><code>/v1/sessions/{sid}</code></td><td>admin</td><td>Delete a conversation (runs and audit are kept).</td></tr><tr><td>GET</td><td><code>/v1/sessions/{sid}/replay</code></td><td>admin</td><td>Timeline of a conversation, step by step (checkpoint of each step).</td></tr><tr><td>GET</td><td><code>/v1/runs/{run_id}/replay</code></td><td>admin</td><td>Timeline of a run, step by step.</td></tr><tr><td>POST</td><td><code>/v1/replays</code></td><td>admin</td><td>Create a share link (read-only, redacted); the token is shown only here.</td></tr><tr><td>GET</td><td><code>/v1/replays</code></td><td>admin</td><td>Share links: target, expiry, views (never the token).</td></tr><tr><td>DELETE</td><td><code>/v1/replays/{link_id}</code></td><td>admin</td><td>Revoke a share link: it stops working immediately.</td></tr><tr><td>GET</td><td><code>/v1/public/replays/{token}</code></td><td>admin</td><td>Shared replay, WITHOUT authentication: read-only and redacted.</td></tr><tr><td>PUT</td><td><code>/v1/agents/{name}/model</code></td><td>admin</td><td>Replace an agent&#x27;s model without redeploying it (<code>model: null</code> goes back to the manifest).</td></tr><tr><td>PUT</td><td><code>/v1/sessions/{sid}/model</code></td><td>admin</td><td>A conversation&#x27;s model, effective from the next turn (<code>model: null</code>: the agent&#x27;s).</td></tr><tr><td>POST</td><td><code>/v1/agents/{name}/bench</code></td><td>admin</td><td>Run the same task on several models (one run each, in the given order).</td></tr><tr><td>GET</td><td><code>/v1/benches</code></td><td>admin</td><td>Benchmarks, newest first (with their results).</td></tr><tr><td>GET</td><td><code>/v1/benches/{bench_id}</code></td><td>admin</td><td>A benchmark&#x27;s results: per model, success, cost, latency, tokens, tools; verdict.</td></tr><tr><td>GET</td><td><code>/v1/schedule/preview</code></td><td>admin</td><td>Translate a cron expression and give its next 5 times (without changing anything).</td></tr><tr><td>GET</td><td><code>/v1/agents/{name}/schedule</code></td><td>admin</td><td>An agent&#x27;s schedule: expression, translation, next times, history.</td></tr><tr><td>PUT</td><td><code>/v1/agents/{name}/schedule</code></td><td>admin</td><td>Schedule an agent (<code>schedule</code>: cron expression) or remove the schedule (null).</td></tr><tr><td>GET</td><td><code>/v1/public/status</code></td><td>admin</td><td>Public status, WITHOUT authentication: published agents, state, 30-day availability.</td></tr><tr><td>PUT</td><td><code>/v1/agents/{name}/public-status</code></td><td>admin</td><td>Publish (or remove) an agent on the status page: <code>enabled</code>, <code>name</code>, <code>description</code>.</td></tr><tr><td>GET</td><td><code>/v1/templates</code></td><td>admin</td><td>Template catalogue: card, README, resources, state (installed, missing secrets).</td></tr><tr><td>GET</td><td><code>/v1/templates/{name}</code></td><td>admin</td><td>A template: card, README, manifests (default settings), state.</td></tr><tr><td>POST</td><td><code>/v1/templates/{name}/install</code></td><td>admin</td><td>Install a template: settings (<code>params</code>), usual apply (<code>dryRun</code>); <code>force</code> replaces existing resources created outside this template (refused otherwise, 409).</td></tr><tr><td>GET</td><td><code>/v1/{plural}</code></td><td>admin</td><td>List resources (<code>agents</code>, <code>tools</code>, <code>secrets</code>, <code>policies</code>).</td></tr><tr><td>GET</td><td><code>/v1/{plural}/{name}</code></td><td>admin</td><td>Details of a resource (effective permissions for an agent).</td></tr><tr><td>DELETE</td><td><code>/v1/{plural}/{name}</code></td><td>admin</td><td>Delete a resource.</td></tr></tbody></table></div>
+    </section>
+
+    <section class="chapter" id="operations">
+      <header><div class="eyebrow">Operations</div><h2>Back up, upgrade, tune</h2>
+        <p class="intro">One directory, one <code>.env</code>, one command for each routine task.</p></header>
+      <div class="two">
+        <div><h3>Back up</h3>
+          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>sudo ./install.sh backup</pre></div>
+          <p class="small">Writes the database, the master key, the signing key and the <code>.env</code> to <code>/opt/garnison/backups/</code>.</p>
+          <p class="note warn small">Copy the backup off the machine. Without the master key, encrypted secrets cannot be recovered.</p></div>
+        <div><h3>Upgrade</h3>
+          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>sudo ./install.sh upgrade --version 1.1.0</pre></div>
+          <p class="small">Backs up, pulls the new images and restarts. Migrations run when the API starts; interrupted runs resume from their checkpoint.</p>
+          <h3>Emergency stop</h3>
+          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn pause --all --reason "…"
+<span class="p">$ </span>gsn resume --all</pre></div></div>
+      </div>
+      <h3>Settings</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Variable (<code>.env</code>)</th><th>Default</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td><code>GARNISON_BIND</code></td><td><code>127.0.0.1</code></td><td>Address the API and dashboard listen on.</td></tr>
+          <tr><td><code>GARNISON_LANGUAGE</code></td><td><code>en</code></td><td>Language of API messages without <code>Accept-Language</code>, agent messages and the status page (<code>en</code> or <code>fr</code>).</td></tr>
+          <tr><td><code>GARNISON_TIMEZONE</code></td><td><code>Europe/Paris</code></td><td>Time zone of cron schedules.</td></tr>
+          <tr><td><code>GARNISON_DEFAULT_MAX_COST_PER_DAY</code></td><td><code>1 EUR</code></td><td>Daily cap for agents that do not set one.</td></tr>
+          <tr><td><code>GARNISON_USD_EUR</code></td><td><code>0.92</code></td><td>Exchange rate used to price USD-billed models.</td></tr>
+          <tr><td><code>GARNISON_FALLBACK_TIMEOUT_S</code></td><td><code>120</code></td><td>Seconds before switching to a fallback model, when one exists.</td></tr>
+          <tr><td><code>GARNISON_APPROVAL_WEBHOOK_URL</code></td><td>–</td><td>JSON POST on every approval request (n8n, Slack, Telegram…).</td></tr>
+          <tr><td><code>GARNISON_STATUS_TITLE</code></td><td><code>Agent status</code></td><td>Title of the public status page.</td></tr>
+          <tr><td><code>GARNISON_STATUS_CACHE_S</code></td><td><code>60</code></td><td>Server-side cache of the status page, in seconds.</td></tr>
+          <tr><td><code>COMPOSE_PROFILES</code></td><td>–</td><td>Optional services: <code>ollama</code>, <code>prometheus</code>.</td></tr>
+          <tr><td><code>OLLAMA_MEM_LIMIT</code> · <code>OLLAMA_KEEP_ALIVE</code></td><td><code>4g</code> · <code>15m</code></td><td>Memory cap and keep-alive of the bundled Ollama.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Troubleshooting</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Symptom</th><th>Lead</th></tr></thead>
+        <tbody>
+          <tr><td>Agent <code>failed</code>, "image not found"</td><td><code>docker pull</code> the runtime image; <code>gsn describe agent</code>.</td></tr>
+          <tr><td>Agent paused</td><td>Budget reached (<code>gsn get agents</code>) or manual pause; <code>gsn resume</code>.</td></tr>
+          <tr><td>Tool unreachable</td><td><code>gsn describe tool &lt;tool&gt;</code>: exposed actions, permissions, secret.</td></tr>
+          <tr><td>Call denied</td><td><code>gsn calls --denied</code>: the exact reason.</td></tr>
+          <tr><td>API silent</td><td><code>docker compose -p garnison logs server</code>.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </main>
+</div>
+
+<footer class="site">
+  <div class="inner">
+    <span><b>Garnison 1.1.0</b> · the sovereign control plane for AI agents</span>
+    <span>Open source, AGPL-3.0-or-later</span>
+    <span>Self-hosted: your machine, your keys, your logs.</span>
+  </div>
+</footer>
+
+
+
+<script>
+(() => {
+  const FR = document.documentElement.lang === "fr";
+  const L = FR
+    ? { copy: "Copier", copied: "Copié", selected: "Sélectionné", commands: "commandes", routes: "routes" }
+    : { copy: "Copy", copied: "Copied", selected: "Selected", commands: "commands", routes: "routes" };
+  // Thème : système, Garnison (crème), blanc, sombre ; mémorisé dans le navigateur.
+  const theme = document.getElementById("theme");
+  const saved = (() => { try { return localStorage.getItem("garnison-site-theme"); } catch { return null; } })();
+  theme.value = saved && [...theme.options].some((o) => o.value === saved) ? saved : "system";
+  theme.addEventListener("change", () => {
+    const v = theme.value;
+    if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+    try { localStorage.setItem("garnison-site-theme", v); } catch {}
+  });
+  // Langue : l'autre page, à la même section ; le choix est mémorisé.
+  const lang = document.getElementById("lang");
+  lang.addEventListener("click", () => {
+    try { localStorage.setItem("garnison-site-lang", FR ? "en" : "fr"); } catch {}
+    lang.href = lang.getAttribute("href").split("#")[0] + location.hash;
+  });
+  // Première visite sur la page anglaise avec un navigateur en français : page française.
+  if (!FR) {
+    let pref = null; try { pref = localStorage.getItem("garnison-site-lang"); } catch {}
+    if (!pref && /^fr\b/i.test(navigator.language || "")) location.replace(lang.getAttribute("href") + location.hash);
+  }
+  // Copier : bouton dans un bloc de terminal, ou data-copy="#id".
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest(".copy"); if (!b) return;
+    const src = b.dataset.copy ? document.querySelector(b.dataset.copy) : b.parentElement.querySelector("pre");
+    let text = src ? src.innerText : "";
+    if (!b.dataset.copy) text = text.split("\n").map((l) => l.replace(/^\$ /, "")).filter((l) => !/^(MODEL|MODÈLE|★|  [a-z]|Cheapest|Succès)/.test(l)).join("\n");
+    text = text.replace(/\s+#.*$/gm, "").trim();
+    try { await navigator.clipboard.writeText(text); b.textContent = L.copied; }
+    catch { const r = document.createRange(); r.selectNodeContents(src); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = L.selected; }
+    setTimeout(() => { b.textContent = L.copy; }, 1600);
+  });
+  // Onglets des ressources.
+  const tabs = [...document.querySelectorAll('.tabs [role="tab"]')];
+  tabs.forEach((t) => t.addEventListener("click", () => {
+    tabs.forEach((x) => { const on = x === t; x.setAttribute("aria-selected", String(on)); document.getElementById(x.getAttribute("aria-controls")).hidden = !on; });
+  }));
+  // Agrandir une capture.
+  const dlg = document.getElementById("zoom"), img = document.getElementById("zoom-img");
+  document.addEventListener("click", (e) => {
+    const s = e.target.closest("[data-zoom]"); if (!s) return;
+    img.src = s.dataset.zoom; img.alt = s.querySelector("img")?.alt || ""; dlg.showModal();
+  });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+  // Filtres CLI et API.
+  const filter = (input, items, count, label) => {
+    const run = () => {
+      const q = input.value.trim().toLowerCase(); let n = 0;
+      items().forEach((el) => { const hit = !q || el.textContent.toLowerCase().includes(q); el.hidden = !hit; if (hit) n++; });
+      document.querySelectorAll(".cmdgroup").forEach((g) => { g.hidden = ![...g.querySelectorAll(".cmd")].some((c) => !c.hidden); });
+      count.textContent = q ? `${n} ${label}` : "";
+    };
+    input.addEventListener("input", run);
+  };
+  filter(document.getElementById("cli-filter"), () => document.querySelectorAll(".cmd"), document.getElementById("cli-count"), L.commands);
+  filter(document.getElementById("api-filter"), () => document.querySelectorAll("#api-table tbody tr"), document.getElementById("api-count"), L.routes);
+  // Section courante dans la table des matières.
+  const links = [...document.querySelectorAll(".toc a")];
+  const io = new IntersectionObserver((es) => es.forEach((en) => {
+    if (en.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id));
+  }), { rootMargin: "-30% 0px -60% 0px" });
+  document.querySelectorAll("section.chapter").forEach((s) => io.observe(s));
+})();
+</script>
+
+</body>
+</html>

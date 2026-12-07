@@ -1,0 +1,46 @@
+# Deux outils MCP lancés et gérés par Garnison, joignables uniquement via la passerelle MCP.
+#
+# - gitea : le serveur MCP officiel de Gitea, en lecture seule (-r). Son jeton n'est jamais
+#   donné au conteneur : la passerelle l'ajoute à chaque requête (Authorization: Bearer).
+#   Crée d'abord sa valeur : gsn secret create gitea-token
+# - fichiers : le serveur MCP « filesystem » (stdio), lancé dans le pont garnison/mcp-bridge,
+#   sur un dossier de l'hôte monté en lecture seule. Adapte `hostPath`.
+apiVersion: garnison.dev/v1
+kind: Secret
+metadata:
+  name: gitea-token
+  description: Jeton Gitea en lecture seule (read:repository, read:issue, read:user)
+spec:
+  source:
+    store: true  # valeur : gsn secret create gitea-token
+---
+apiVersion: garnison.dev/v1
+kind: Tool
+metadata:
+  name: gitea
+  description: Dépôts Gitea du homelab, en lecture seule
+spec:
+  type: mcp
+  transport: http
+  image: docker.gitea.com/gitea-mcp-server:1.13.0
+  command: ["/app/gitea-mcp", "-t", "http", "-p", "8000", "-r"]
+  env:
+    GITEA_HOST: http://gitea.local:3000
+  secretRef: gitea-token
+  allowedAgents:
+    selector: { team: homelab }
+---
+apiVersion: garnison.dev/v1
+kind: Tool
+metadata:
+  name: fichiers
+  description: Dossier partagé, en lecture seule
+spec:
+  type: mcp
+  transport: stdio
+  command: ["npx", "-y", "@modelcontextprotocol/server-filesystem@2.4.0", "/data"]
+  mounts:
+    - hostPath: /srv/garnison/partage
+      path: /data
+  allowedAgents:
+    selector: { team: homelab }

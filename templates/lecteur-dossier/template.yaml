@@ -1,0 +1,32 @@
+name: lecteur-dossier
+title: "Lecteur de dossier"
+summary: "L'inventaire hebdomadaire d'un dossier partagé (nouveautés, doublons, gros fichiers), sans jamais y écrire."
+category: "Fichiers"
+tags: ["fichiers", "lecture seule", "planifié"]
+model: anthropic/claude-haiku-5-5
+requires:
+  secrets: [anthropic-key]
+  notes:
+    - "Le dossier est monté en lecture seule dans le serveur MCP « filesystem »."
+params:
+  - name: LANGUAGE
+    label: "Langue des réponses"
+    default: "English"
+  - name: DOSSIER
+    label: "Dossier de la machine à inventorier"
+    default: "/srv/partage"
+    required: true
+# English version (dashboard and CLI in English)
+en:
+  title: Folder reader
+  summary: A weekly inventory of a shared folder (new files, duplicates, large files), without ever writing to it.
+  category: Files
+  tags:
+  - files
+  - read-only
+  - scheduled
+  notes:
+  - The folder is mounted read-only in the "filesystem" MCP server.
+  params:
+    LANGUAGE: Answer language
+    DOSSIER: Folder on the machine to inventory

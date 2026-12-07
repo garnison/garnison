@@ -1,0 +1,208 @@
+# Plan de contrôle Garnison : base, API, réconciliateur, passerelles modèles et MCP.
+# Installation recommandée : ./install.sh (génère .env, crée les réseaux, télécharge les images).
+# À la main :
+#   cp .env.example .env                 # puis remplir
+#   docker network create garnison-agents && docker network create garnison-tools &&
+#   docker network create --internal garnison-restricted
+#   docker compose up -d
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: garnison
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+      POSTGRES_DB: garnison
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U garnison -d garnison"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+
+  server:
+    image: ${GARNISON_IMAGE:-garnison/server:1.1.0}
+    restart: unless-stopped
+    command: ["garnison-server", "serve"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GARNISON_DATABASE_URL: postgresql+psycopg://garnison:${POSTGRES_PASSWORD}@db:5432/garnison
+      GARNISON_ADMIN_TOKEN: ${GARNISON_ADMIN_TOKEN:?définir GARNISON_ADMIN_TOKEN dans .env}
+      GARNISON_TIMEZONE: ${GARNISON_TIMEZONE:-Europe/Paris}
+      GARNISON_LANGUAGE: ${GARNISON_LANGUAGE:-en}
+      # Jetons MCP des agents : clé de signature (privée) et JWKS lu par la passerelle MCP.
+      GARNISON_SIGNING_KEY_FILE: /var/lib/garnison/keys/agent-jwt.pem
+      GARNISON_MCP_JWKS_FILE: /var/lib/garnison/mcp/jwks.json
+      GARNISON_AGENT_MCP_URL: http://garnison-mcp:3000/mcp
+      GARNISON_MCP_URL: http://garnison-mcp:3000/mcp
+      # Magasin de secrets : clé maître (à sauvegarder !) et fichiers lus par la passerelle MCP.
+      GARNISON_MASTER_KEY_FILE: /var/lib/garnison/master/master.key
+      GARNISON_MCP_SECRETS_DIR: /var/lib/garnison/mcp-secrets
+    volumes:
+      - keys:/var/lib/garnison/keys
+      - masterkey:/var/lib/garnison/master
+      - mcpconfig:/var/lib/garnison/mcp
+      - mcpsecrets:/var/lib/garnison/mcp-secrets
+    ports:
+      - "${GARNISON_BIND:-127.0.0.1}:8740:8740"
+    networks:
+      default: {}
+      agents:
+        aliases: [garnison-api]  # les agents joignent l'API par ce nom
+      restricted:
+        aliases: [garnison-api]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8740/healthz').status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+
+  # Seul service à voir le socket Docker. Il ne touche qu'aux conteneurs
+  # portant le label garnison.managed=true. L'API, exposée, n'y a pas accès.
+  reconciler:
+    image: ${GARNISON_IMAGE:-garnison/server:1.1.0}
+    restart: unless-stopped
+    command: ["garnison-server", "reconcile"]
+    depends_on:
+      server:
+        condition: service_healthy
+    environment:
+      GARNISON_DATABASE_URL: postgresql+psycopg://garnison:${POSTGRES_PASSWORD}@db:5432/garnison
+      GARNISON_AGENT_API_URL: http://garnison-api:8740
+      GARNISON_AGENT_GATEWAY_URL: http://garnison-gateway:8750
+      GARNISON_TIMEZONE: ${GARNISON_TIMEZONE:-Europe/Paris}
+      GARNISON_LANGUAGE: ${GARNISON_LANGUAGE:-en}
+      GARNISON_MCP_CONFIG_FILE: /var/lib/garnison/mcp/config.yaml
+      # Journal de la passerelle MCP relevé dans la table tool_calls (lecture seule).
+      GARNISON_MCP_CONTAINER: ${COMPOSE_PROJECT_NAME:-garnison}-mcp-1
+    group_add:
+      - "${DOCKER_GID:?définir DOCKER_GID dans .env (stat -c %g /var/run/docker.sock)}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - mcpconfig:/var/lib/garnison/mcp
+    mem_limit: 128m
+
+  # Passerelle modèles : seul service qui détient les clés et appelle les fournisseurs.
+  # Elle compte la dépense de chaque agent et le met en pause au-delà de son budget.
+  gateway:
+    image: ${GARNISON_IMAGE:-garnison/server:1.1.0}
+    restart: unless-stopped
+    command: ["garnison-server", "gateway"]
+    # Ollama installé sur l'hôte : baseUrl http://host.docker.internal:11434
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      server:
+        condition: service_healthy
+    environment:
+      GARNISON_DATABASE_URL: postgresql+psycopg://garnison:${POSTGRES_PASSWORD}@db:5432/garnison
+      GARNISON_TIMEZONE: ${GARNISON_TIMEZONE:-Europe/Paris}
+      GARNISON_LANGUAGE: ${GARNISON_LANGUAGE:-en}
+      GARNISON_USD_EUR: ${GARNISON_USD_EUR:-0.92}
+      GARNISON_DEFAULT_MAX_COST_PER_DAY: ${GARNISON_DEFAULT_MAX_COST_PER_DAY:-1 EUR}
+      # Les agents s'authentifient avec un JWT court (audience garnison-models), vérifié
+      # avec le JWKS publié par l'API dans le volume partagé.
+      GARNISON_MCP_JWKS_FILE: /cfg/jwks.json
+      # Déchiffre les clés des modèles (secrets `store`) au moment de l'appel.
+      GARNISON_MASTER_KEY_FILE: /var/lib/garnison/master/master.key
+    volumes:
+      - mcpconfig:/cfg:ro
+      - masterkey:/var/lib/garnison/master:ro
+    env_file:
+      - path: secrets.env
+        required: false
+    networks:
+      default: {}
+      agents:
+        aliases: [garnison-gateway]
+      restricted:
+        aliases: [garnison-gateway]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8750/healthz').status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 192m
+
+  # Passerelle MCP : agentgateway (Linux Foundation, Apache-2.0). Les agents s'y connectent
+  # avec un JWT court ; elle n'expose que les actions accordées et injecte les secrets des
+  # outils. Sa configuration est générée par le réconciliateur et rechargée à chaud.
+  mcp:
+    image: ${AGENTGATEWAY_IMAGE:-cr.agentgateway.dev/agentgateway:v1.7.0}
+    restart: unless-stopped
+    command: ["-f", "/cfg/config.yaml"]
+    depends_on:
+      - reconciler
+    environment:
+      SESSION_KEY: ${GARNISON_MCP_SESSION_KEY:?définir GARNISON_MCP_SESSION_KEY dans .env (openssl rand -hex 32)}
+    env_file:
+      - path: secrets.env
+        required: false
+    # Lit les fichiers de secrets (groupe 10001, mode 640), relus à chaud à chaque rotation.
+    group_add: ["10001"]
+    volumes:
+      - mcpconfig:/cfg:ro
+      - mcpsecrets:/secrets:ro
+    networks:
+      agents:
+        aliases: [garnison-mcp]
+      restricted:
+        aliases: [garnison-mcp]
+      tools: {}
+    mem_limit: 128m
+
+  # Outil MCP en lecture seule sur Prometheus. Sur le réseau des outils : seule la
+  # passerelle MCP peut le joindre, jamais un agent en direct.
+  mcp-prometheus:
+    image: ${MCP_PROMETHEUS_IMAGE:-garnison/mcp-prometheus:0.1}
+    # Optionnel : COMPOSE_PROFILES=prometheus et PROMETHEUS_URL dans .env.
+    profiles: ["prometheus"]
+    restart: unless-stopped
+    environment:
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://prometheus:9090}
+      MCP_ALLOWED_HOSTS: "mcp-prometheus,mcp-prometheus:*"
+    networks:
+      tools:
+        aliases: [mcp-prometheus]
+    mem_limit: 128m
+
+  # Modèle local pour les secours (model.fallback) : optionnel, COMPOSE_PROFILES=ollama.
+  # Sur le réseau par défaut seulement : la passerelle modèles le joint, jamais un agent.
+  # Premier modèle : docker compose exec ollama ollama pull qwen2.5:3b
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.17}
+    profiles: ["ollama"]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-15m}
+    volumes:
+      - ollama:/root/.ollama
+    networks:
+      default:
+        aliases: [ollama]
+    mem_limit: ${OLLAMA_MEM_LIMIT:-4g}
+
+networks:
+  agents:
+    name: garnison-agents
+    external: true
+  tools:
+    name: garnison-tools
+    external: true
+  # Réseau interne, sans sortie : agents `restricted` (défaut). Créé par le réconciliateur,
+  # (voir la commande de création en tête de fichier).
+  restricted:
+    name: garnison-restricted
+    external: true
+
+volumes:
+  ollama:
+  pgdata:
+  keys:
+  masterkey:
+  mcpconfig:
+  mcpsecrets:

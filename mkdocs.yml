@@ -1,0 +1,89 @@
+site_name: Garnison
+site_description: The sovereign control plane for AI agents. No Kubernetes required.
+site_url: https://garnison.dev/docs/
+docs_dir: docs
+site_dir: site
+strict: true
+exclude_docs: |
+  plan-de-tests.md
+theme:
+  name: material
+  language: en
+  palette:
+    - scheme: default
+      primary: brown
+      accent: deep orange
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - scheme: slate
+      primary: brown
+      accent: deep orange
+      toggle: { icon: material/weather-sunny, name: Light mode }
+  features: [navigation.sections, navigation.top, content.code.copy, search.highlight]
+  icon: { logo: material/shield-half-full }
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed: { alternate_style: true }
+  - pymdownx.superfences:
+      custom_fences:
+        - { name: mermaid, class: mermaid, format: !!python/name:pymdownx.superfences.fence_code_format }
+plugins:
+  - search
+  # Documentation bilingue : page.md = anglais (par défaut), page.fr.md = français (/fr/).
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: fr
+          name: Français
+          build: true
+          site_description: Le plan de contrôle souverain pour agents IA, sans Kubernetes.
+          nav_translations:
+            Home: Accueil
+            Getting started: Démarrage
+            Guides: Guides
+            Write an agent: Écrire un agent
+            MCP tools: Outils MCP
+            Risk score: Score de risque
+            Human approvals: Approbations humaines
+            Checkpoints and resume: Checkpoints et reprise
+            Models and fallback: Modèles et secours
+            Call an agent through the API: Appeler un agent par API
+            Dashboard: Tableau de bord
+            Drive from Claude (MCP): Piloter depuis Claude (MCP)
+            Agent catalogue: Catalogue d'agents
+            Operations: Exploitation
+            Reference: Référence
+nav:
+  - Home: index.md
+  - Getting started: demarrage.md
+  - Concepts: concepts.md
+  - Guides:
+      - Write an agent: guides/agents.md
+      - MCP tools: guides/outils.md
+      - Secrets: guides/secrets.md
+      - Policies: guides/policies.md
+      - Risk score: guides/risque.md
+      - Human approvals: guides/approbations.md
+      - Checkpoints and resume: guides/checkpoints.md
+      - Models and fallback: guides/modeles.md
+      - Call an agent through the API: guides/api.md
+      - Dashboard: guides/tableau-de-bord.md
+      - Drive from Claude (MCP): guides/mcp.md
+  - Agent catalogue: catalogue.md
+  - Operations: exploitation.md
+  - Reference:
+      - YAML: reference/yaml.md
+      - CLI: reference/cli.md
+      - API: reference/api.md

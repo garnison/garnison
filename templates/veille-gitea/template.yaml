@@ -1,0 +1,32 @@
+name: veille-gitea
+title: "Veille Gitea"
+summary: "Chaque lundi, le point sur les tickets et demandes de fusion ouverts de ton Gitea, en lecture seule."
+category: "Développement"
+tags: ["git", "lecture seule", "planifié"]
+model: anthropic/claude-haiku-5-5
+requires:
+  secrets: [anthropic-key, gitea-token]
+  notes:
+    - "Un jeton Gitea en lecture seule (read:repository, read:issue, read:user) dans le secret `gitea-token`."
+params:
+  - name: LANGUAGE
+    label: "Langue des réponses"
+    default: "English"
+  - name: GITEA_HOST
+    label: "URL de ton Gitea"
+    default: "https://gitea.example.org"
+    required: true
+# English version (dashboard and CLI in English)
+en:
+  title: Gitea watch
+  summary: Every Monday, a report on the open issues and pull requests of your Gitea, read-only.
+  category: Development
+  tags:
+  - git
+  - read-only
+  - scheduled
+  notes:
+  - A read-only Gitea token (read:repository, read:issue, read:user) in the `gitea-token` secret.
+  params:
+    LANGUAGE: Answer language
+    GITEA_HOST: URL of your Gitea

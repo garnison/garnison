@@ -1,0 +1,38 @@
+apiVersion: garnison.dev/v1
+kind: Tool
+metadata:
+  name: messagerie
+  description: Demo mailbox (replace it with your real channel)
+spec:
+  type: mcp
+  transport: http
+  image: garnison/mcp-messagerie:0.1
+  allowedAgents:
+    selector: { catalogue: "oui" }
+---
+apiVersion: garnison.dev/v1
+kind: Agent
+metadata:
+  name: messager
+  labels: { catalogue: "oui" }
+spec:
+  model:
+    provider: anthropic
+    name: claude-haiku-5-5
+    secretRef: anthropic-key
+  prompt:
+    text: |
+      You write short, clear messages for the administrator, in {{ LANGUAGE }}.
+      If no instruction is given: a welcome message explaining in 4 lines what Garnison
+      controls (models, tools, secrets, budget), subject "Welcome to Garnison".
+      Send it to "admin" with messagerie_send_message.
+      If sending is denied, do not insist and explain that the message did not go out.
+  tools:
+    - ref: messagerie
+      actions: [send_message, list_messages]
+  approval:
+    required_for: [send_message]
+    timeout: 30m
+  limits:
+    maxCostPerDay: 0.20 EUR
+    maxToolCallsPerRun: 6

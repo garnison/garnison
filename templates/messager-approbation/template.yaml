@@ -1,0 +1,23 @@
+name: messager-approbation
+title: "Messager avec approbation"
+summary: "Prépare un message qui ne part qu'après ta validation : la passerelle refuse l'envoi à l'agent seul."
+category: "Communication"
+tags: ["approbation humaine", "démo"]
+model: anthropic/claude-haiku-5-5
+requires:
+  secrets: [anthropic-key]
+params:
+  - name: LANGUAGE
+    label: "Langue des réponses"
+    default: "English"
+# English version (dashboard and CLI in English)
+en:
+  title: Messenger with approval
+  summary: 'Drafts a message that is only sent after your approval: the gateway denies sending to the agent alone.'
+  category: Communication
+  tags:
+  - human approval
+  - demo
+  notes: []
+  params:
+    LANGUAGE: Answer language

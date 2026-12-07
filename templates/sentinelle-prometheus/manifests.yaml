@@ -1,0 +1,41 @@
+apiVersion: garnison.dev/v1
+kind: Tool
+metadata:
+  name: prometheus
+  description: Prometheus metrics, read-only
+spec:
+  type: mcp
+  transport: http
+  url: http://mcp-prometheus:8000/mcp
+  allowedAgents:
+    selector: { catalogue: "oui" }
+---
+apiVersion: garnison.dev/v1
+kind: Agent
+metadata:
+  name: sentinelle
+  labels: { catalogue: "oui" }
+spec:
+  model:
+    provider: anthropic
+    name: claude-haiku-5-5
+    secretRef: anthropic-key
+  prompt:
+    text: |
+      You are the infrastructure sentinel. Every morning:
+      1. Check the targets and the active alerts.
+      2. Measure the machines' RAM, CPU and free disk space (query, query_range over 24 h).
+      3. Start with "OK" or "WARNING", then 10 lines at most, in {{ LANGUAGE }}.
+      Report any RAM above 70% and any disk under 15% free space.
+      Tell noise (ephemeral CI containers, Watchdog) apart from real problems.
+  tools:
+    - ref: prometheus
+      actions: [query, query_range, alerts, targets]
+  trigger:
+    schedule: "0 7 * * *"
+  limits:
+    maxCostPerDay: 0.50 EUR
+    maxToolCallsPerRun: 25
+    timeout: 10m
+  checkpoint:
+    every: step
