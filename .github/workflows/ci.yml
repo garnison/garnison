@@ -11,6 +11,7 @@ jobs:
     services:
       postgres:
         image: postgres:16-alpine
+        ports: ["5432:5432"]
         env:
           POSTGRES_USER: garnison
           POSTGRES_PASSWORD: garnison
@@ -21,7 +22,7 @@ jobs:
           --health-timeout 3s
           --health-retries 20
     env:
-      TEST_DATABASE_URL: postgresql+psycopg://garnison:garnison@postgres:5432/garnison_test
+      TEST_DATABASE_URL: postgresql+psycopg://garnison:garnison@localhost:5432/garnison_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -78,6 +79,7 @@ jobs:
     services:
       postgres:
         image: postgres:16-alpine
+        ports: ["5432:5432"]
         env:
           POSTGRES_USER: garnison
           POSTGRES_PASSWORD: garnison
@@ -88,7 +90,7 @@ jobs:
           --health-timeout 3s
           --health-retries 20
     env:
-      SMOKE_DATABASE_URL: postgresql+psycopg://garnison:garnison@postgres:5432/garnison_smoke
+      SMOKE_DATABASE_URL: postgresql+psycopg://garnison:garnison@localhost:5432/garnison_smoke
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
