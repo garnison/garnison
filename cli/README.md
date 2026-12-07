@@ -1,11 +1,25 @@
 # garnison
 
-**Le plan de contrôle souverain pour agents IA — sans Kubernetes.**
+**Sovereign control plane for AI agents, without Kubernetes.**
 
-CLI de Garnison (`garnison`, alias `gsn`) : déclare tes agents en YAML, lance-les
-dans des conteneurs sur ta propre machine, contrôle leurs modèles, outils MCP,
-secrets et réseau, et trace chaque action.
+The Garnison CLI (`garnison`, short alias `gsn`). Declare agents in YAML, run them in containers
+on your own machine, control their models, MCP tools, secrets, network and budget, and audit
+every action.
 
-> Statut : pré-alpha. Cette version réserve le nom ; rien n'est encore utilisable.
+```bash
+pip install garnison
+gsn config set-context home --url https://garnison.example --token "$(cat admin-token)"
+gsn get agents
+gsn apply -f agent.yaml
+gsn mcp            # drive Garnison from Claude Desktop, Claude Code or any MCP client
+```
 
-Licence : AGPL-3.0-or-later.
+This package is the client. The server installs in one command (Docker):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/garnison/garnison/main/install.sh | sudo bash
+```
+
+Documentation: <https://garnison.dev/docs/> · Source: <https://github.com/garnison/garnison>
+
+License: AGPL-3.0-or-later.

@@ -1,8 +1,14 @@
 # garnison-core
 
-Modèle de ressources et plan de contrôle de **Garnison**, le plan de contrôle
-souverain pour agents IA — sans Kubernetes. Utilisé par la CLI `garnison`.
+Resource model and control plane of **Garnison**, the sovereign control plane for AI agents,
+without Kubernetes.
 
-> Statut : pré-alpha. Cette version réserve le nom ; rien n'est encore utilisable.
+- `pip install garnison-core`: the resource schemas (Agent, Tool, Secret, Policy,
+  `apiVersion: garnison.dev/v1`) and their validation, used by the `garnison` CLI.
+- `pip install "garnison-core[server]"`: the API server, model gateway and reconciler. Most
+  people should use the Docker install instead:
+  `curl -fsSL https://raw.githubusercontent.com/garnison/garnison/main/install.sh | sudo bash`
 
-Licence : AGPL-3.0-or-later.
+Documentation: <https://garnison.dev/docs/> · Source: <https://github.com/garnison/garnison>
+
+License: AGPL-3.0-or-later.

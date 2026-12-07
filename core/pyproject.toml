@@ -5,17 +5,24 @@ build-backend = "hatchling.build"
 [project]
 name = "garnison-core"
 version = "1.1.0"
-description = "Modèle de ressources et plan de contrôle de Garnison"
+description = "Resource model and control plane of Garnison, the sovereign control plane for AI agents"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 classifiers = [
-    "Development Status :: 1 - Planning",
+    "Development Status :: 4 - Beta",
     "Programming Language :: Python :: 3.12",
     "Operating System :: POSIX :: Linux",
 ]
+keywords = ["ai-agents", "mcp", "llm", "self-hosted", "governance"]
 requires-python = ">=3.12"
 dependencies = ["pydantic>=2.7,<3", "pyyaml>=6"]
+
+[project.urls]
+Homepage = "https://garnison.dev"
+Documentation = "https://garnison.dev/docs/"
+Source = "https://github.com/garnison/garnison"
+Changelog = "https://github.com/garnison/garnison/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 server = [

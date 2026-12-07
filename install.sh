@@ -135,6 +135,15 @@ write_files() {
   mkdir -p "$DIR/backups"
   fetch deploy/compose.yaml "$DIR/compose.yaml" || die "$(L "compose.yaml introuvable ($SOURCE_URL)" "compose.yaml not found ($SOURCE_URL)")"
   ok "compose.yaml"
+  # Le script lui-même, pour `backup`, `upgrade` et `status` (même installé par curl | bash).
+  # Fichier temporaire + mv : on ne réécrit jamais en place un script bash en cours d'exécution.
+  if fetch install.sh "$DIR/.install.sh.new"; then
+    chmod 755 "$DIR/.install.sh.new" && mv -f "$DIR/.install.sh.new" "$DIR/install.sh"
+    ok "install.sh"
+  else
+    rm -f "$DIR/.install.sh.new"
+    warn "$(L "install.sh non copié dans $DIR ($SOURCE_URL)" "install.sh not copied to $DIR ($SOURCE_URL)")"
+  fi
   if [[ -f "$DIR/.env" ]]; then
     ok "$(L ".env existant conservé (secrets inchangés)" "existing .env kept (secrets unchanged)")"
   else
@@ -238,7 +247,8 @@ summary() {
   echo
   echo "  $(L "Premier agent, 100 % local (Ollama) :" "First agent, 100% local (Ollama):")  gsn template install resumeur-local"
   echo "  $(L "Catalogue :" "Catalogue:")    gsn template list   $(L "(ou « Catalogue » dans le tableau de bord)" "(or \"Catalogue\" in the dashboard)")"
-  echo "  $(L "Sauvegarde :" "Backup:")   $0 backup   $(L "(base + clé maître : sans elle, les secrets sont perdus)" "(database + master key: without it, secrets are lost)")"
+  local self="$DIR/install.sh"; [[ $EUID -eq 0 ]] && self="sudo $self"
+  echo "  $(L "Sauvegarde :" "Backup:")   $self backup   $(L "(base + clé maître : sans elle, les secrets sont perdus)" "(database + master key: without it, secrets are lost)")"
 }
 
 # --- Sauvegarde et mise à jour -----------------------------------------------------------------
