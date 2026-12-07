@@ -21,7 +21,7 @@ for entry in "${IMAGES[@]}"; do
   IFS="|" read -r name local ctx <<<"$entry"
   if [[ "${1:-}" == "--build" ]]; then
     echo "construction de $local"
-    docker build -q -t "$local" "$ROOT/$ctx" >/dev/null
+    docker build -q --label "org.opencontainers.image.source=${GARNISON_SOURCE:-https://github.com/garnison/garnison}" -t "$local" "$ROOT/$ctx" >/dev/null
   fi
   remote="$REG/garnison-$name:${local##*:}"
   docker tag "$local" "$remote"
