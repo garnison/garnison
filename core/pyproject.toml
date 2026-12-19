@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "garnison-core"
-version = "1.2.0"
+version = "1.2.1"
 description = "Resource model and control plane of Garnison, the sovereign control plane for AI agents"
 readme = "README.md"
 license = "AGPL-3.0-or-later"

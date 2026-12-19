@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from . import mcpgw, notify
@@ -338,14 +338,38 @@ def register(
         expire_due(session, [a], secret_values)
         if a.status != "pending":
             session.commit()
-            raise HTTPException(
-                409,
-                detail={
-                    "error": "already_decided",
-                    "message": f"Demande #{a.id} déjà traitée ({a.status}).",
-                },
-            )
+            raise _already_decided(a)
         return a
+
+    def _already_decided(a: ApprovalRow) -> HTTPException:
+        return HTTPException(
+            409,
+            detail={
+                "error": "already_decided",
+                "message": f"Demande #{a.id} déjà traitée ({a.status}).",
+            },
+        )
+
+    def _claim(session: Session, a: ApprovalRow, status: str, actor: str, note: str | None):
+        """Prend la décision de façon atomique : UPDATE … WHERE status = 'pending'.
+
+        Deux décideurs simultanés (Telegram dans son fil, tableau de bord, CLI) lisent tous deux
+        « pending » ; seul le premier UPDATE touche la ligne, le second (bloqué sur le verrou de
+        ligne puis réévalué) n'en touche aucune et reçoit un 409 : l'action n'est jamais exécutée
+        deux fois.
+        """
+        now = _now()
+        res = session.execute(
+            update(ApprovalRow)
+            .where(ApprovalRow.id == a.id, ApprovalRow.status == "pending")
+            .values(status=status, decided_at=now, decided_by=actor, comment=note)
+            .execution_options(synchronize_session=False)
+        )
+        if res.rowcount != 1:
+            session.rollback()
+            session.refresh(a)
+            raise _already_decided(a)
+        a.status, a.decided_at, a.decided_by, a.comment = status, now, actor, note
 
     async def decide(
         session: Session, approval_id: int, verdict: str, actor: str, note: str | None = None
@@ -353,7 +377,7 @@ def register(
         """Applique une décision humaine (tableau de bord, CLI, MCP ou Telegram)."""
         a = _pending(session, approval_id)
         if verdict == "deny":
-            a.status, a.decided_at, a.decided_by, a.comment = "denied", _now(), actor, note
+            _claim(session, a, "denied", actor, note)
             a.result = "Action refusée par un humain" + (f" : {note}" if note else ".")
             a.is_error = True
             record(
@@ -365,8 +389,7 @@ def register(
             NOTIFIER.decided(notify_view(a, secret_values(session)))
             return a
         s = need_signer()
-        a.status, a.decided_at, a.decided_by = "approved", _now(), actor
-        a.comment = note
+        _claim(session, a, "approved", actor, note)
         record(
             session, "approval.approved", actor=actor, agent=a.agent,
             target=f"{a.tool}.{a.action}", run_id=a.run_id,

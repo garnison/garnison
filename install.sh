@@ -11,7 +11,7 @@
 # Idempotent : relancer ne régénère ni les secrets ni les données.
 set -euo pipefail
 
-VERSION="${GARNISON_VERSION:-1.2.0}"
+VERSION="${GARNISON_VERSION:-1.2.1}"
 REGISTRY="${GARNISON_REGISTRY:-ghcr.io/garnison}"
 REGISTRY_USER="${GARNISON_REGISTRY_USER:-}"
 REGISTRY_TOKEN_FILE="${GARNISON_REGISTRY_TOKEN_FILE:-}"

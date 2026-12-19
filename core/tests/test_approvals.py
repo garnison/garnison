@@ -198,6 +198,33 @@ def test_decided_notifications_mask_secrets(env, monkeypatch):
     assert secret not in repr(sent)
 
 
+def test_concurrent_decision_executes_once(env, monkeypatch):
+    """Un autre décideur (ex. Telegram) l'emporte entre la lecture et la décision : 409."""
+    admin, sessions, setup, calls = env
+    from garnison_core import approvals_api
+
+    run_id, ag = setup()
+    body = {"callId": "c", "tool": "messagerie", "action": "send_message",
+            "arguments": {"to": "x", "subject": "s", "body": "b"}}  # fmt: skip
+    a = ag.post(f"/v1/agent/runs/{run_id}/approvals", json=body).json()
+    real = approvals_api.expire_due
+
+    def racing(session, rows=None, secrets=None):
+        n = real(session, rows, secrets)
+        if rows and rows[0].id == a["id"]:  # l'autre décideur valide pendant ce temps
+            with sessions() as other:
+                other.get(ApprovalRow, a["id"]).status = "approved"
+                other.commit()
+        return n
+
+    monkeypatch.setattr(approvals_api, "expire_due", racing)
+    r = admin.post(f"/v1/approvals/{a['id']}/approve")
+    assert r.status_code == 409 and r.json()["error"] == "already_decided", r.text
+    assert calls == []
+    r = admin.post(f"/v1/approvals/{a['id']}/deny")
+    assert r.status_code == 409 and calls == []
+
+
 def test_notify_view_without_secrets_drops_payload():
     a = ApprovalRow(id=1, agent="x", tool="t", action="a", arguments={"k": "v"},
                     status="expired", result="r", comment="c")  # fmt: skip

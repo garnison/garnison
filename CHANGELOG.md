@@ -2,6 +2,14 @@
 
 All notable changes to Garnison. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.2.1] — 2026-12-19
+
+### Fixed
+
+- An approval decided at the same moment from two places (for example the Telegram button and
+  the dashboard) could run the action twice. The decision is now taken atomically: the second
+  decider gets `409 already_decided` and nothing is executed again.
+
 ## [1.2.0] — 2026-12-19
 
 ### Added

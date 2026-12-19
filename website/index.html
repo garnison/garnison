@@ -247,7 +247,7 @@ html { scroll-behavior: smooth; }
     <nav aria-label="Sections">
       <a href="#product">Product</a><a href="#demo">Demo</a><a href="#quickstart">Get started</a><a href="#dashboard">Dashboard</a><a href="#cli">CLI</a><a href="#reference">Reference</a><a href="#operations">Operations</a>
     </nav>
-    <span class="version">v1.2.0 · AGPL-3.0</span>
+    <span class="version">v1.2.1 · AGPL-3.0</span>
     <div class="prefs">
       <a id="lang" href="fr/" hreflang="fr" lang="fr" title="Lire en français">FR</a>
       <select id="theme" aria-label="Theme">
@@ -747,7 +747,7 @@ spec: …</pre></div>
           <p class="small">Writes the database, the master key, the signing key and the <code>.env</code> to <code>/opt/garnison/backups/</code>.</p>
           <p class="note warn small">Copy the backup off the machine. Without the master key, encrypted secrets cannot be recovered.</p></div>
         <div><h3>Upgrade</h3>
-          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>sudo ./install.sh upgrade --version 1.2.0</pre></div>
+          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>sudo ./install.sh upgrade --version 1.2.1</pre></div>
           <p class="small">Backs up, pulls the new images and restarts. Migrations run when the API starts; interrupted runs resume from their checkpoint.</p>
           <h3>Emergency stop</h3>
           <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn pause --all --reason "…"
@@ -791,7 +791,7 @@ spec: …</pre></div>
 
 <footer class="site">
   <div class="inner">
-    <span><b>Garnison 1.2.0</b> · the sovereign control plane for AI agents</span>
+    <span><b>Garnison 1.2.1</b> · the sovereign control plane for AI agents</span>
     <span>Open source, AGPL-3.0-or-later</span>
     <span>Self-hosted: your machine, your keys, your logs.</span>
   </div>

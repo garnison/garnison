@@ -23,7 +23,7 @@ services:
     mem_limit: 512m
 
   server:
-    image: ${GARNISON_IMAGE:-garnison/server:1.2.0}
+    image: ${GARNISON_IMAGE:-garnison/server:1.2.1}
     restart: unless-stopped
     command: ["garnison-server", "serve"]
     depends_on:
@@ -76,7 +76,7 @@ services:
   # Seul service à voir le socket Docker. Il ne touche qu'aux conteneurs
   # portant le label garnison.managed=true. L'API, exposée, n'y a pas accès.
   reconciler:
-    image: ${GARNISON_IMAGE:-garnison/server:1.2.0}
+    image: ${GARNISON_IMAGE:-garnison/server:1.2.1}
     restart: unless-stopped
     command: ["garnison-server", "reconcile"]
     depends_on:
@@ -101,7 +101,7 @@ services:
   # Passerelle modèles : seul service qui détient les clés et appelle les fournisseurs.
   # Elle compte la dépense de chaque agent et le met en pause au-delà de son budget.
   gateway:
-    image: ${GARNISON_IMAGE:-garnison/server:1.2.0}
+    image: ${GARNISON_IMAGE:-garnison/server:1.2.1}
     restart: unless-stopped
     command: ["garnison-server", "gateway"]
     # Ollama installé sur l'hôte : baseUrl http://host.docker.internal:11434
