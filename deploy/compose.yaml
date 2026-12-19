@@ -23,7 +23,7 @@ services:
     mem_limit: 512m
 
   server:
-    image: ${GARNISON_IMAGE:-garnison/server:1.1.0}
+    image: ${GARNISON_IMAGE:-garnison/server:1.2.0}
     restart: unless-stopped
     command: ["garnison-server", "serve"]
     depends_on:
@@ -34,6 +34,17 @@ services:
       GARNISON_ADMIN_TOKEN: ${GARNISON_ADMIN_TOKEN:?définir GARNISON_ADMIN_TOKEN dans .env}
       GARNISON_TIMEZONE: ${GARNISON_TIMEZONE:-Europe/Paris}
       GARNISON_LANGUAGE: ${GARNISON_LANGUAGE:-en}
+      # Notifications des approbations (guide « Approvals ») : vides = désactivées.
+      GARNISON_PUBLIC_URL: ${GARNISON_PUBLIC_URL:-}
+      GARNISON_NOTIFY_NTFY_URL: ${GARNISON_NOTIFY_NTFY_URL:-}
+      GARNISON_NOTIFY_NTFY_TOKEN: ${GARNISON_NOTIFY_NTFY_TOKEN:-}
+      GARNISON_NOTIFY_TELEGRAM_TOKEN: ${GARNISON_NOTIFY_TELEGRAM_TOKEN:-}
+      GARNISON_NOTIFY_TELEGRAM_CHAT_ID: ${GARNISON_NOTIFY_TELEGRAM_CHAT_ID:-}
+      GARNISON_NOTIFY_TELEGRAM_USERS: ${GARNISON_NOTIFY_TELEGRAM_USERS:-}
+      GARNISON_NOTIFY_TELEGRAM_BUTTONS: ${GARNISON_NOTIFY_TELEGRAM_BUTTONS:-true}
+      GARNISON_NOTIFY_SLACK_WEBHOOK_URL: ${GARNISON_NOTIFY_SLACK_WEBHOOK_URL:-}
+      GARNISON_NOTIFY_ARGUMENTS: ${GARNISON_NOTIFY_ARGUMENTS:-true}
+      GARNISON_APPROVAL_WEBHOOK_URL: ${GARNISON_APPROVAL_WEBHOOK_URL:-}
       # Jetons MCP des agents : clé de signature (privée) et JWKS lu par la passerelle MCP.
       GARNISON_SIGNING_KEY_FILE: /var/lib/garnison/keys/agent-jwt.pem
       GARNISON_MCP_JWKS_FILE: /var/lib/garnison/mcp/jwks.json
@@ -65,7 +76,7 @@ services:
   # Seul service à voir le socket Docker. Il ne touche qu'aux conteneurs
   # portant le label garnison.managed=true. L'API, exposée, n'y a pas accès.
   reconciler:
-    image: ${GARNISON_IMAGE:-garnison/server:1.1.0}
+    image: ${GARNISON_IMAGE:-garnison/server:1.2.0}
     restart: unless-stopped
     command: ["garnison-server", "reconcile"]
     depends_on:
@@ -90,7 +101,7 @@ services:
   # Passerelle modèles : seul service qui détient les clés et appelle les fournisseurs.
   # Elle compte la dépense de chaque agent et le met en pause au-delà de son budget.
   gateway:
-    image: ${GARNISON_IMAGE:-garnison/server:1.1.0}
+    image: ${GARNISON_IMAGE:-garnison/server:1.2.0}
     restart: unless-stopped
     command: ["garnison-server", "gateway"]
     # Ollama installé sur l'hôte : baseUrl http://host.docker.internal:11434

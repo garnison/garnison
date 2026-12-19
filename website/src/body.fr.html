@@ -427,7 +427,11 @@ r = client.chat.completions.create(
           <tr><td><code>GARNISON_DEFAULT_MAX_COST_PER_DAY</code></td><td><code>1 EUR</code></td><td>Plafond quotidien des agents qui n'en fixent pas.</td></tr>
           <tr><td><code>GARNISON_USD_EUR</code></td><td><code>0.92</code></td><td>Taux de change pour les modèles facturés en dollars.</td></tr>
           <tr><td><code>GARNISON_FALLBACK_TIMEOUT_S</code></td><td><code>120</code></td><td>Secondes avant de basculer vers un modèle de secours, s'il y en a un.</td></tr>
-          <tr><td><code>GARNISON_APPROVAL_WEBHOOK_URL</code></td><td>–</td><td>POST JSON à chaque demande d'approbation (n8n, Slack, Telegram…).</td></tr>
+          <tr><td><code>GARNISON_APPROVAL_WEBHOOK_URL</code></td><td>–</td><td>POST JSON à chaque demande et décision d'approbation (n8n…).</td></tr>
+          <tr><td><code>GARNISON_NOTIFY_TELEGRAM_TOKEN</code>, <code>…_CHAT_ID</code></td><td>–</td><td>Notifications Telegram avec boutons Approuver / Refuser (long polling, rien à exposer).</td></tr>
+          <tr><td><code>GARNISON_NOTIFY_NTFY_URL</code></td><td>–</td><td>Sujet ntfy pour les demandes d'approbation (<code>…_NTFY_TOKEN</code> s'il est protégé).</td></tr>
+          <tr><td><code>GARNISON_NOTIFY_SLACK_WEBHOOK_URL</code></td><td>–</td><td>Incoming webhook Slack pour les demandes d'approbation.</td></tr>
+          <tr><td><code>GARNISON_PUBLIC_URL</code></td><td>–</td><td>Adresse du tableau de bord, pour les liens des notifications.</td></tr>
           <tr><td><code>GARNISON_STATUS_TITLE</code></td><td><code>Agent status</code></td><td>Titre de la page de statut publique.</td></tr>
           <tr><td><code>GARNISON_STATUS_CACHE_S</code></td><td><code>60</code></td><td>Cache côté serveur de la page de statut, en secondes.</td></tr>
           <tr><td><code>COMPOSE_PROFILES</code></td><td>–</td><td>Services optionnels : <code>ollama</code>, <code>prometheus</code>.</td></tr>

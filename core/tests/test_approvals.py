@@ -150,14 +150,61 @@ def test_only_gated_actions_can_be_requested(env):
 
 def test_webhook_notification(env, monkeypatch):
     admin, sessions, setup, calls = env
-    from garnison_core import approvals_api
+    from garnison_core import approvals_api, notify
 
     sent = []
-    monkeypatch.setattr(approvals_api, "notify", lambda a: sent.append(a))
+    hook = {"GARNISON_APPROVAL_WEBHOOK_URL": "https://n8n.example/hook"}
+    post = lambda url, json_body=None, **kw: sent.append(json_body) or (200, None)  # noqa: E731
+    n = notify.Notifier(hook, post=post, executor=notify._Inline())
+    monkeypatch.setattr(approvals_api, "NOTIFIER", n)
     run_id, ag = setup()
     body = {"callId": "c", "tool": "messagerie", "action": "send_message", "arguments": {"to": "y"}}
     ag.post(f"/v1/agent/runs/{run_id}/approvals", json=body)
-    assert sent and sent[0]["arguments"] == {"to": "y"}
+    assert sent and sent[0]["type"] == "approval.requested"
+    assert sent[0]["approval"]["arguments"] == {"to": "y"}
+
+
+def test_decided_notifications_mask_secrets(env, monkeypatch):
+    admin, sessions, setup, calls = env
+    from garnison_core import approvals_api, notify
+
+    secret = "s3cr3t-valeur-garnison"
+
+    class Store:
+        def plaintexts(self, session):
+            return [secret]
+
+    sent = []
+    hook = {"GARNISON_APPROVAL_WEBHOOK_URL": "https://n8n.example/hook"}
+    post = lambda url, json_body=None, **kw: sent.append(json_body) or (200, None)  # noqa: E731
+    monkeypatch.setattr(
+        approvals_api, "NOTIFIER", notify.Notifier(hook, post=post, executor=notify._Inline())
+    )
+    run_id, ag = setup()
+    for app in (admin.app, ag.app):
+        monkeypatch.setattr(app.state, "secrets", Store(), raising=False)
+    mk = lambda cid: {"callId": cid, "tool": "messagerie", "action": "send_message",  # noqa: E731
+                      "arguments": {"to": secret, "body": f"clé {secret}"}}  # fmt: skip
+    a = ag.post(f"/v1/agent/runs/{run_id}/approvals", json=mk("c1")).json()
+    admin.post(f"/v1/approvals/{a['id']}/approve", json={"comment": secret})
+    b = ag.post(f"/v1/agent/runs/{run_id}/approvals", json=mk("c2")).json()
+    with sessions() as s:
+        s.get(ApprovalRow, b["id"]).expires_at = datetime.now(UTC) - timedelta(seconds=1)
+        s.commit()
+    assert ag.get(f"/v1/agent/approvals/{b['id']}").json()["status"] == "expired"
+    kinds = [m["type"] for m in sent]
+    assert kinds.count("approval.decided") == 2, kinds
+    assert calls and calls[0][2]["to"] == secret  # l'exécution reçoit bien la vraie valeur
+    assert secret not in repr(sent)
+
+
+def test_notify_view_without_secrets_drops_payload():
+    a = ApprovalRow(id=1, agent="x", tool="t", action="a", arguments={"k": "v"},
+                    status="expired", result="r", comment="c")  # fmt: skip
+    from garnison_core.approvals_api import notify_view
+
+    v = notify_view(a, None)
+    assert "arguments" not in v and "result" not in v and "comment" not in v
 
 
 _ = asyncio

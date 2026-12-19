@@ -21,7 +21,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import mcpgw
+from . import mcpgw, notify
 from .audit import record
 from .db import ApprovalRow, RunRow
 from .runs import agent_row
@@ -58,9 +58,29 @@ def as_dict(a: ApprovalRow) -> dict[str, Any]:
     }
 
 
-def expire_due(session: Session, rows: list[ApprovalRow] | None = None) -> int:
-    """Refus par défaut : une demande sans réponse à l'échéance est expirée."""
+def notify_view(a: ApprovalRow, secrets: list[str] | None) -> dict[str, Any]:
+    """Ce qui part vers les canaux de notification : secrets masqués.
+
+    Sans liste de secrets (appelant qui n'y a pas accès), on ne prend pas de risque :
+    arguments, résultat et commentaire sont retirés.
+    """
+    out = as_dict(a)
+    if secrets is None:
+        return {k: v for k, v in out.items() if k not in ("arguments", "result", "comment")}
+    return redact(out, secrets)
+
+
+def expire_due(
+    session: Session,
+    rows: list[ApprovalRow] | None = None,
+    secrets: Callable[[Session], list[str]] | None = None,
+) -> int:
+    """Refus par défaut : une demande sans réponse à l'échéance est expirée.
+
+    `secrets` donne les valeurs à masquer dans la notification (lue seulement si besoin).
+    """
     now = _now()
+    values: list[str] | None = None
     if rows is None:
         rows = list(
             session.scalars(
@@ -79,32 +99,42 @@ def expire_due(session: Session, rows: list[ApprovalRow] | None = None) -> int:
                 target=f"{a.tool}.{a.action}", result="denied", run_id=a.run_id,
                 details={"approval": a.id},
             )  # fmt: skip
+            if secrets is not None and values is None:
+                values = secrets(session)
+            NOTIFIER.decided(notify_view(a, values))
             n += 1
     return n
 
 
-def notify(approval: dict[str, Any]) -> None:
-    """Notification optionnelle (GARNISON_APPROVAL_WEBHOOK_URL) : un POST JSON, par exemple
-    vers n8n qui relaie sur Telegram ou Slack. Ne bloque jamais la demande."""
-    url = os.environ.get("GARNISON_APPROVAL_WEBHOOK_URL")
-    if not url:
+NOTIFIER = notify.Notifier()
+_TELEGRAM: dict[str, Any] = {}
+
+
+def redact(value: Any, values: list[str]) -> Any:
+    from .replay import redact as _redact
+
+    return _redact(value, values)
+
+
+def start_telegram(decide: Callable[[int, str, str], dict[str, Any]]) -> None:
+    """Boutons Telegram : un seul fil de long polling par processus (le dernier `decide`)."""
+    _TELEGRAM["decide"] = decide
+    if not (NOTIFIER.telegram and NOTIFIER.tg_buttons):
         return
-
-    def send() -> None:
-        import httpx2
-
-        body = {
-            "type": "approval.requested",
-            "approval": approval,
-            "approve": f"gsn approve {approval['id']}",
-            "deny": f"gsn deny {approval['id']}",
-        }
-        try:
-            httpx2.post(url, json=body, timeout=10).raise_for_status()
-        except Exception as exc:  # noqa: BLE001
-            log.warning("approval notification not sent: %s", exc)
-
-    threading.Thread(target=send, daemon=True).start()
+    if os.environ.get("GARNISON_NOTIFY_TELEGRAM_POLL", "true").lower() in ("0", "false", "no"):
+        return
+    if _TELEGRAM.get("thread") is not None:
+        return
+    stop = threading.Event()
+    t = threading.Thread(
+        target=NOTIFIER.poll_forever,
+        args=(lambda i, v, who: _TELEGRAM["decide"](i, v, who), stop),
+        name="telegram-poll",
+        daemon=True,
+    )
+    _TELEGRAM.update(thread=t, stop=stop)
+    t.start()
+    log.info("Telegram approval buttons enabled (long polling)")
 
 
 async def _call_via_gateway(
@@ -145,11 +175,19 @@ def register(
     db: Callable[[], Iterator[Session]],
     signer: mcpgw.Signer | None,
 ):
+    global NOTIFIER
+    if not NOTIFIER.injected:  # configuration relue au démarrage (un test peut injecter le sien)
+        NOTIFIER = notify.Notifier()
     DB = Annotated[Session, Depends(db)]
     AgentName = Annotated[str, agent_dep]
     mcp_url = os.environ.get(
         "GARNISON_MCP_URL", os.environ.get("GARNISON_AGENT_MCP_URL", "http://garnison-mcp:3000/mcp")
     )
+
+    def secret_values(session: Session) -> list[str]:
+        """Valeurs des secrets, masquées dans ce qui part vers un canal de notification."""
+        store = getattr(app.state, "secrets", None)
+        return store.plaintexts(session) if store is not None else []
 
     def need_signer() -> mcpgw.Signer:
         if signer is None:
@@ -223,7 +261,7 @@ def register(
             select(ApprovalRow).where(ApprovalRow.run_id == run_id, ApprovalRow.call_id == call_id)
         ).one_or_none()
         if existing is not None:  # reprise après coupure : même demande, même décision
-            expire_due(session, [existing])
+            expire_due(session, [existing], secret_values)
             session.commit()
             return as_dict(existing)
         if (tool, action) not in gated_grants(session, agent):
@@ -260,7 +298,7 @@ def register(
         )  # fmt: skip
         session.commit()
         out = as_dict(a)
-        notify(out)
+        NOTIFIER.requested(notify_view(a, secret_values(session)))
         return out
 
     @app.get("/v1/agent/approvals/{approval_id}")
@@ -270,7 +308,7 @@ def register(
             raise HTTPException(
                 404, detail={"error": "not_found", "message": "Demande introuvable."}
             )
-        if expire_due(session, [a]):
+        if expire_due(session, [a], secret_values):
             session.commit()
         return as_dict(a)
 
@@ -281,7 +319,7 @@ def register(
         agent: Annotated[str | None, Query()] = None,
         limit: Annotated[int, Query(ge=1, le=500)] = 50,
     ) -> dict[str, Any]:
-        if expire_due(session):
+        if expire_due(session, secrets=secret_values):
             session.commit()
         stmt = select(ApprovalRow).order_by(ApprovalRow.id.desc()).limit(limit)
         if status and status != "all":
@@ -297,7 +335,7 @@ def register(
                 404,
                 detail={"error": "not_found", "message": f"Demande #{approval_id} introuvable."},
             )
-        expire_due(session, [a])
+        expire_due(session, [a], secret_values)
         if a.status != "pending":
             session.commit()
             raise HTTPException(
@@ -309,16 +347,28 @@ def register(
             )
         return a
 
-    @app.post("/v1/approvals/{approval_id}/approve", dependencies=[admin])
-    async def approve(
-        approval_id: int, session: DB, body: Annotated[dict[str, Any] | None, Body()] = None
-    ) -> dict[str, Any]:
+    async def decide(
+        session: Session, approval_id: int, verdict: str, actor: str, note: str | None = None
+    ) -> ApprovalRow:
+        """Applique une décision humaine (tableau de bord, CLI, MCP ou Telegram)."""
         a = _pending(session, approval_id)
+        if verdict == "deny":
+            a.status, a.decided_at, a.decided_by, a.comment = "denied", _now(), actor, note
+            a.result = "Action refusée par un humain" + (f" : {note}" if note else ".")
+            a.is_error = True
+            record(
+                session, "approval.denied", actor=actor, agent=a.agent,
+                target=f"{a.tool}.{a.action}", result="denied", run_id=a.run_id,
+                details={"approval": a.id, "reason": note},
+            )  # fmt: skip
+            session.commit()
+            NOTIFIER.decided(notify_view(a, secret_values(session)))
+            return a
         s = need_signer()
-        a.status, a.decided_at, a.decided_by = "approved", _now(), "admin"
-        a.comment = (body or {}).get("comment")
+        a.status, a.decided_at, a.decided_by = "approved", _now(), actor
+        a.comment = note
         record(
-            session, "approval.approved", actor="admin", agent=a.agent,
+            session, "approval.approved", actor=actor, agent=a.agent,
             target=f"{a.tool}.{a.action}", run_id=a.run_id,
             details={"approval": a.id, "comment": a.comment},
         )  # fmt: skip
@@ -334,21 +384,40 @@ def register(
         a.status = "failed" if is_error else "executed"
         a.result, a.is_error = text[:20_000], is_error
         session.commit()
+        NOTIFIER.decided(notify_view(a, secret_values(session)))
+        return a
+
+    @app.post("/v1/approvals/{approval_id}/approve", dependencies=[admin])
+    async def approve(
+        approval_id: int, session: DB, body: Annotated[dict[str, Any] | None, Body()] = None
+    ) -> dict[str, Any]:
+        a = await decide(session, approval_id, "approve", "admin", (body or {}).get("comment"))
         return as_dict(a)
 
     @app.post("/v1/approvals/{approval_id}/deny", dependencies=[admin])
-    def deny(
+    async def deny(
         approval_id: int, session: DB, body: Annotated[dict[str, Any] | None, Body()] = None
     ) -> dict[str, Any]:
-        a = _pending(session, approval_id)
-        reason = (body or {}).get("reason")
-        a.status, a.decided_at, a.decided_by, a.comment = "denied", _now(), "admin", reason
-        a.result = "Action refusée par un humain" + (f" : {reason}" if reason else ".")
-        a.is_error = True
-        record(
-            session, "approval.denied", actor="admin", agent=a.agent,
-            target=f"{a.tool}.{a.action}", result="denied", run_id=a.run_id,
-            details={"approval": a.id, "reason": reason},
-        )  # fmt: skip
-        session.commit()
+        a = await decide(session, approval_id, "deny", "admin", (body or {}).get("reason"))
         return as_dict(a)
+
+    def decide_sync(approval_id: int, verdict: str, actor: str) -> dict[str, Any]:
+        """Pour le fil Telegram (hors boucle asyncio) : session dédiée, erreurs lisibles."""
+        import asyncio
+
+        gen = db()
+        session = next(gen)
+        try:
+            a = asyncio.run(decide(session, approval_id, verdict, actor))
+            return as_dict(a)
+        except HTTPException as exc:
+            detail = exc.detail if isinstance(exc.detail, dict) else {}
+            from .i18n import translate
+
+            message = detail.get("message") or str(exc.detail)
+            raise notify.DecisionError(translate(message)) from exc
+        finally:
+            gen.close()
+
+    app.state.approval_decide = decide_sync
+    start_telegram(decide_sync)

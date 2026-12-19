@@ -11,7 +11,7 @@
 # Idempotent : relancer ne régénère ni les secrets ni les données.
 set -euo pipefail
 
-VERSION="${GARNISON_VERSION:-1.1.0}"
+VERSION="${GARNISON_VERSION:-1.2.0}"
 REGISTRY="${GARNISON_REGISTRY:-ghcr.io/garnison}"
 REGISTRY_USER="${GARNISON_REGISTRY_USER:-}"
 REGISTRY_TOKEN_FILE="${GARNISON_REGISTRY_TOKEN_FILE:-}"
@@ -162,6 +162,12 @@ GARNISON_TIMEZONE=${tz:-Europe/Paris}
 GARNISON_LANGUAGE=$UI_LANG
 GARNISON_USD_EUR=0.92
 GARNISON_DEFAULT_MAX_COST_PER_DAY=1 EUR
+# Notifications des approbations (doc : guides/approbations) :
+# GARNISON_PUBLIC_URL=https://garnison.example
+# GARNISON_NOTIFY_NTFY_URL=https://ntfy.sh/un-sujet-difficile-a-deviner
+# GARNISON_NOTIFY_TELEGRAM_TOKEN=123456:ABC...
+# GARNISON_NOTIFY_TELEGRAM_CHAT_ID=123456789
+# GARNISON_NOTIFY_SLACK_WEBHOOK_URL=https://hooks.slack.com/services/...
 # Serveur MCP Prometheus optionnel :
 # COMPOSE_PROFILES=prometheus
 # PROMETHEUS_URL=http://prometheus:9090

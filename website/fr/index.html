@@ -247,7 +247,7 @@ html { scroll-behavior: smooth; }
     <nav aria-label="Sections">
       <a href="#product">Produit</a><a href="#demo">Démo</a><a href="#quickstart">Démarrer</a><a href="#dashboard">Tableau de bord</a><a href="#cli">CLI</a><a href="#reference">Référence</a><a href="#operations">Exploitation</a>
     </nav>
-    <span class="version">v1.1.0 · AGPL-3.0</span>
+    <span class="version">v1.2.0 · AGPL-3.0</span>
     <div class="prefs">
       <a id="lang" href="../" hreflang="en" lang="en" title="Read in English">EN</a>
       <select id="theme" aria-label="Thème">
@@ -747,7 +747,7 @@ spec: …</pre></div>
           <p class="small">Écrit la base, la clé maître, la clé de signature et le <code>.env</code> dans <code>/opt/garnison/backups/</code>.</p>
           <p class="note warn small">Copie la sauvegarde hors de la machine. Sans la clé maître, les secrets chiffrés sont irrécupérables.</p></div>
         <div><h3>Mettre à jour</h3>
-          <div class="term"><button class="copy" type="button">Copier</button><pre><span class="p">$ </span>sudo ./install.sh upgrade --version 1.1.0</pre></div>
+          <div class="term"><button class="copy" type="button">Copier</button><pre><span class="p">$ </span>sudo ./install.sh upgrade --version 1.2.0</pre></div>
           <p class="small">Sauvegarde, tire les nouvelles images et redémarre. Les migrations se font au démarrage de l'API ; les runs interrompus reprennent depuis leur checkpoint.</p>
           <h3>Arrêt d'urgence</h3>
           <div class="term"><button class="copy" type="button">Copier</button><pre><span class="p">$ </span>gsn pause --all --reason "…"
@@ -763,7 +763,11 @@ spec: …</pre></div>
           <tr><td><code>GARNISON_DEFAULT_MAX_COST_PER_DAY</code></td><td><code>1 EUR</code></td><td>Plafond quotidien des agents qui n'en fixent pas.</td></tr>
           <tr><td><code>GARNISON_USD_EUR</code></td><td><code>0.92</code></td><td>Taux de change pour les modèles facturés en dollars.</td></tr>
           <tr><td><code>GARNISON_FALLBACK_TIMEOUT_S</code></td><td><code>120</code></td><td>Secondes avant de basculer vers un modèle de secours, s'il y en a un.</td></tr>
-          <tr><td><code>GARNISON_APPROVAL_WEBHOOK_URL</code></td><td>–</td><td>POST JSON à chaque demande d'approbation (n8n, Slack, Telegram…).</td></tr>
+          <tr><td><code>GARNISON_APPROVAL_WEBHOOK_URL</code></td><td>–</td><td>POST JSON à chaque demande et décision d'approbation (n8n…).</td></tr>
+          <tr><td><code>GARNISON_NOTIFY_TELEGRAM_TOKEN</code>, <code>…_CHAT_ID</code></td><td>–</td><td>Notifications Telegram avec boutons Approuver / Refuser (long polling, rien à exposer).</td></tr>
+          <tr><td><code>GARNISON_NOTIFY_NTFY_URL</code></td><td>–</td><td>Sujet ntfy pour les demandes d'approbation (<code>…_NTFY_TOKEN</code> s'il est protégé).</td></tr>
+          <tr><td><code>GARNISON_NOTIFY_SLACK_WEBHOOK_URL</code></td><td>–</td><td>Incoming webhook Slack pour les demandes d'approbation.</td></tr>
+          <tr><td><code>GARNISON_PUBLIC_URL</code></td><td>–</td><td>Adresse du tableau de bord, pour les liens des notifications.</td></tr>
           <tr><td><code>GARNISON_STATUS_TITLE</code></td><td><code>Agent status</code></td><td>Titre de la page de statut publique.</td></tr>
           <tr><td><code>GARNISON_STATUS_CACHE_S</code></td><td><code>60</code></td><td>Cache côté serveur de la page de statut, en secondes.</td></tr>
           <tr><td><code>COMPOSE_PROFILES</code></td><td>–</td><td>Services optionnels : <code>ollama</code>, <code>prometheus</code>.</td></tr>
@@ -787,7 +791,7 @@ spec: …</pre></div>
 
 <footer class="site">
   <div class="inner">
-    <span><b>Garnison 1.1.0</b> · le plan de contrôle souverain pour agents IA</span>
+    <span><b>Garnison 1.2.0</b> · le plan de contrôle souverain pour agents IA</span>
     <span>Open source, AGPL-3.0-or-later</span>
     <span>Auto-hébergé : ta machine, tes clés, tes journaux.</span>
   </div>

@@ -2,6 +2,24 @@
 
 All notable changes to Garnison. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.2.0] — 2026-12-19
+
+### Added
+
+- **Approval notifications** on Telegram, ntfy and Slack, plus the JSON webhook (now also
+  `approval.decided`). Each message shows the agent, the action, its exact arguments (known
+  secrets masked) and the expiry time; `GARNISON_PUBLIC_URL` adds a link to the dashboard.
+- **Approve or deny from Telegram** with inline buttons. The server polls Telegram itself:
+  nothing to expose on the Internet. Only the configured chat (and optionally listed users) can
+  decide; the audit records `telegram:<username>`, and the message is updated whatever the
+  decision comes from.
+
+### Fixed
+
+- `install.sh` now keeps a copy of itself in the install directory, so `backup` and `upgrade`
+  work after a `curl | bash` install; the final summary shows the right command.
+- `GARNISON_APPROVAL_WEBHOOK_URL` was not passed to the server container by `compose.yaml`.
+
 ## [1.1.0] — 2026-11-23
 
 Garnison 1.1 turns the 1.0 control plane into something you can live with every day: a

@@ -145,9 +145,9 @@ def test_public_status_is_opt_in_and_reveals_nothing_sensitive(setup, make_clien
     now = datetime.now(UTC)
     _finish(sessions, "veille", "succeeded", now - timedelta(days=2))
     _finish(sessions, "veille", "failed", now - timedelta(days=2, minutes=5))
-    _finish(sessions, "veille", "succeeded", now - timedelta(hours=1))
+    _finish(sessions, "veille", "succeeded", now - timedelta(seconds=30))  # reste « aujourd'hui »
     _finish(sessions, "veille", "succeeded", now - timedelta(days=40))  # hors fenêtre
-    _finish(sessions, "secrete", "failed", now - timedelta(hours=1))
+    _finish(sessions, "secrete", "failed", now - timedelta(seconds=30))
 
     data = anon.get("/v1/public/status").json()
     (a,) = data["agents"]

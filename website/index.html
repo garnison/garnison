@@ -247,7 +247,7 @@ html { scroll-behavior: smooth; }
     <nav aria-label="Sections">
       <a href="#product">Product</a><a href="#demo">Demo</a><a href="#quickstart">Get started</a><a href="#dashboard">Dashboard</a><a href="#cli">CLI</a><a href="#reference">Reference</a><a href="#operations">Operations</a>
     </nav>
-    <span class="version">v1.1.0 · AGPL-3.0</span>
+    <span class="version">v1.2.0 · AGPL-3.0</span>
     <div class="prefs">
       <a id="lang" href="fr/" hreflang="fr" lang="fr" title="Lire en français">FR</a>
       <select id="theme" aria-label="Theme">
@@ -747,7 +747,7 @@ spec: …</pre></div>
           <p class="small">Writes the database, the master key, the signing key and the <code>.env</code> to <code>/opt/garnison/backups/</code>.</p>
           <p class="note warn small">Copy the backup off the machine. Without the master key, encrypted secrets cannot be recovered.</p></div>
         <div><h3>Upgrade</h3>
-          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>sudo ./install.sh upgrade --version 1.1.0</pre></div>
+          <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>sudo ./install.sh upgrade --version 1.2.0</pre></div>
           <p class="small">Backs up, pulls the new images and restarts. Migrations run when the API starts; interrupted runs resume from their checkpoint.</p>
           <h3>Emergency stop</h3>
           <div class="term"><button class="copy" type="button">Copy</button><pre><span class="p">$ </span>gsn pause --all --reason "…"
@@ -763,7 +763,11 @@ spec: …</pre></div>
           <tr><td><code>GARNISON_DEFAULT_MAX_COST_PER_DAY</code></td><td><code>1 EUR</code></td><td>Daily cap for agents that do not set one.</td></tr>
           <tr><td><code>GARNISON_USD_EUR</code></td><td><code>0.92</code></td><td>Exchange rate used to price USD-billed models.</td></tr>
           <tr><td><code>GARNISON_FALLBACK_TIMEOUT_S</code></td><td><code>120</code></td><td>Seconds before switching to a fallback model, when one exists.</td></tr>
-          <tr><td><code>GARNISON_APPROVAL_WEBHOOK_URL</code></td><td>–</td><td>JSON POST on every approval request (n8n, Slack, Telegram…).</td></tr>
+          <tr><td><code>GARNISON_APPROVAL_WEBHOOK_URL</code></td><td>–</td><td>JSON POST on every approval request and decision (n8n…).</td></tr>
+          <tr><td><code>GARNISON_NOTIFY_TELEGRAM_TOKEN</code>, <code>…_CHAT_ID</code></td><td>–</td><td>Telegram notifications with Approve / Deny buttons (long polling, nothing to expose).</td></tr>
+          <tr><td><code>GARNISON_NOTIFY_NTFY_URL</code></td><td>–</td><td>ntfy topic for approval requests (<code>…_NTFY_TOKEN</code> if protected).</td></tr>
+          <tr><td><code>GARNISON_NOTIFY_SLACK_WEBHOOK_URL</code></td><td>–</td><td>Slack incoming webhook for approval requests.</td></tr>
+          <tr><td><code>GARNISON_PUBLIC_URL</code></td><td>–</td><td>Dashboard address, used for links in notifications.</td></tr>
           <tr><td><code>GARNISON_STATUS_TITLE</code></td><td><code>Agent status</code></td><td>Title of the public status page.</td></tr>
           <tr><td><code>GARNISON_STATUS_CACHE_S</code></td><td><code>60</code></td><td>Server-side cache of the status page, in seconds.</td></tr>
           <tr><td><code>COMPOSE_PROFILES</code></td><td>–</td><td>Optional services: <code>ollama</code>, <code>prometheus</code>.</td></tr>
@@ -787,7 +791,7 @@ spec: …</pre></div>
 
 <footer class="site">
   <div class="inner">
-    <span><b>Garnison 1.1.0</b> · the sovereign control plane for AI agents</span>
+    <span><b>Garnison 1.2.0</b> · the sovereign control plane for AI agents</span>
     <span>Open source, AGPL-3.0-or-later</span>
     <span>Self-hosted: your machine, your keys, your logs.</span>
   </div>
